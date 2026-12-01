@@ -270,7 +270,7 @@ jobs:
         if: needs.tag.outputs.published != 'true' || needs.source.outputs.publish != 'true'
         with:
           # renovate: datasource=github-releases depName=goreleaser/goreleaser
-          version: v2.20.2
+          version: v2.20.3
           install-only: true
       - name: Package into the draft, verify, then publish
         if: needs.tag.outputs.published != 'true' || needs.source.outputs.publish != 'true'
@@ -392,7 +392,7 @@ jobs:
         with:
           sbom: reports/sbom.json
           # renovate: datasource=github-releases depName=anchore/grype
-          grype-version: v0.122.0
+          grype-version: v0.122.1
           severity-cutoff: high
           fail-build: true
           only-fixed: false
