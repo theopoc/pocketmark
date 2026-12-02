@@ -159,7 +159,12 @@ export async function securityJourney({ browser, page, base, username, password,
     await settingsNavigationJourney(page);
     await selectSettings(page, 'sessions');
     await page.locator('#sessions-list .session-card').nth(1).waitFor();
-    assert.equal(await page.locator('#sessions-list').getByText('127.0.0.1', { exact: true }).count(), 2);
+    // Both browsers share one peer address: loopback on a host run, the bridge gateway behind Docker.
+    const listed = await (await request.get(url('/api/sessions'))).json();
+    const peerAddress = listed[0]?.ipAddress;
+    assert.ok(peerAddress, 'sessions record the client address');
+    assert.deepEqual(listed.map(session => session.ipAddress), [peerAddress, peerAddress]);
+    assert.equal(await page.locator('#sessions-list').getByText(peerAddress, { exact: true }).count(), 2);
     const currentSession = page.locator('#sessions-list .session-card').filter({ hasText: 'Current session' });
     const otherSession = page.locator('.session-others-list .session-card').first();
     await otherSession.getByTitle('View session details').click();
