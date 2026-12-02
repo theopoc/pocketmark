@@ -83,7 +83,7 @@ packaged assets and run `python3 scripts/sync_ui_assets.py` to check shared asse
 | [security.yml](../.github/workflows/security.yml) | push to `main`, weekly | CodeQL (Go, JavaScript, workflows), `govulncheck`, image scan reported to code scanning. |
 | [release.yml](../.github/workflows/release.yml) | push to `main` | release-please pull request; merging it tags the version and publishes the image and extension package. |
 
-`ci.yml` skips the jobs of components a change does not touch. In branch protection, require its final `CI` job (it fails when any job fails and accepts skipped ones) and `Conventional Commit title`. Jobs call the same Make targets as the local checks. Actions are pinned by commit SHA and each job declares its own minimal permissions; `actionlint` and `zizmor` check the workflows themselves.
+`ci.yml` skips the jobs of components a change does not touch. In branch protection, require its final `CI` job (it fails when any job fails and accepts skipped ones) and `Conventional Commit title`. Jobs call the same Make targets as the local checks. Actions are pinned by commit SHA and each job declares its own minimal permissions.
 
 `golangci-lint` (default linters, [.golangci.yml](../.golangci.yml)) reports only issues introduced by a change. The existing code still has findings; run `golangci-lint run ./...` to list them.
 
