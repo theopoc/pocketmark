@@ -25,7 +25,3 @@ c3cfe8248c4b0b89673600fb829924eafbac6de4bc4b2b06f5f5243483074d0a  swagger-ui.css
 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  LICENSE
 0d20d1adef18aee3f40dd258172155521ce702ac445cb5f7b7d60ed32dad2fb2  NOTICE
 ```
-
-The CI inventory in `tools/security/package-lock.json` must be updated together
-with these bytes. `scripts/check_swagger_vendor.py` verifies equality against the
-audited npm package; Retire.js also scans the actual bundle for embedded libraries.

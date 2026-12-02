@@ -36,8 +36,6 @@ docker compose up --build -d
 
 Open the same local URL. Compose uses separate named volumes for PostgreSQL and the application work directory and publishes port 8090 on host loopback only. The image runs as UID/GID `10001:10001`; a custom bind-mounted data directory must be writable by that user.
 
-Tagged releases also publish a public multiarchitecture image at `ghcr.io/theopoc/pocketmark:vMAJOR.MINOR.PATCH` for Linux AMD64/ARM64. No registry login is needed to pull it. Use that image in place of `build: .` in your Compose configuration, then update with `docker compose pull`. Keep the same volume, port binding and resource/security settings. See [GHCR publication and verification](RELEASE.md#ghcr-images).
-
 The supplied Compose configuration sets a **128 MiB application container memory limit** and one CPU. This is a deployment limit, not a guarantee that every workload completes within it. See [memory measurement methodology](BENCHMARK.md) for workload boundaries.
 
 PostgreSQL provides shared durable storage. Replicas using the same database and server secret can finish each other’s pending MFA sign-ins without session affinity. Configure readiness on `/healthz`; for an application rolling update, use at least two replicas and `maxUnavailable: 0`. Password and HTTP request limits remain per process; enforce ingress limits across replicas if needed.
@@ -173,13 +171,12 @@ For a SQLite library, follow the [migration procedure](MIGRATION_POSTGRESQL.md).
 
 ## Development and verification
 
-Use the [contributor checklist](../AGENTS.md#development-workflow) for local checks and the [architecture map](ARCHITECTURE.md) to find the implementation and its tests. Native CI runs race tests and builds Linux AMD64 and ARM64 binaries. The [release workflow](RELEASE.md#ghcr-images) qualifies the container images. For optional RAM measurements, use the [benchmark workloads](BENCHMARK.md).
+Use the [contributor checklist](../AGENTS.md#development-workflow) for local checks and the [architecture map](ARCHITECTURE.md) to find the implementation and its tests. For optional RAM measurements, use the [benchmark workloads](BENCHMARK.md).
 
 ## Further reading
 
 - [Architecture and module ownership](ARCHITECTURE.md)
 
-- [Release installation](RELEASE_INSTALL.md) · [Container images](RELEASE.md#ghcr-images)
 - [Archive limits](ARCHIVES.md) · [Feature coverage](FEATURES.md)
 - [Client compatibility](REAL_CLIENTS.md)
 

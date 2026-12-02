@@ -1,4 +1,4 @@
-.PHONY: preflight build frontend test run up down check fmt-check test-extension release-check release-snapshot
+.PHONY: preflight build frontend test run up down check fmt-check test-extension
 LDFLAGS ?= -s -w
 TEST_FLAGS ?= -race -p 1
 
@@ -47,10 +47,6 @@ check: frontend fmt-check
 	node --check e2e/settings.mjs
 	@for source in extension/*.js; do node --check "$$source" || exit; done
 	python3 -m py_compile scripts/*.py extension/package.py
-release-check:
-	goreleaser check --config .goreleaser.yaml
-release-snapshot:
-	goreleaser release --snapshot --clean --config .goreleaser.yaml
 run: build
 	./bin/pocketmark
 up:

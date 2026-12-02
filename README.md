@@ -6,8 +6,6 @@
 
 A personal bookmark manager with a Go server, an embedded web interface and PostgreSQL storage for bookmarks, search, archives and attachments.
 
-[![GitHub Actions](https://img.shields.io/badge/GitHub-Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/theopoc/pocketmark/actions/workflows/ci.yml)
-[![Releases](https://img.shields.io/badge/GitHub-Releases-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/theopoc/pocketmark/releases)
 [![Issues](https://img.shields.io/badge/GitHub-Issues-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/theopoc/pocketmark/issues)
 
 ![Pocketmark bookmark library in dark theme with filters, tags and search](docs/pocketmark-dark-preview.jpg)
@@ -25,7 +23,7 @@ Pocketmark is for personal use. Optional [AI tagging](docs/GUIDE.md#ai-tagging) 
 
 ## Quick start
 
-Use Docker Compose, or [download a Linux binary](docs/RELEASE_INSTALL.md).
+Use Docker Compose.
 
 For a new installation, set a database password before starting Compose. Existing SQLite installations must first follow the [PostgreSQL migration guide](docs/MIGRATION_POSTGRESQL.md).
 
@@ -104,8 +102,6 @@ make test
 make test-extension
 ```
 
-During development, enable auto-merge for the pull request so it merges into `main` once all required CI checks have succeeded.
-
 ## Documentation
 
 - [User guide](docs/GUIDE.md) — configuration, migration, [scheduled S3/Garage backups](docs/GUIDE.md#scheduled-remote-backups) and recovery.
@@ -113,4 +109,4 @@ During development, enable auto-merge for the pull request so it merges into `ma
 - [API](docs/API.md) — endpoints and request limits.
 - [Observability](docs/OBSERVABILITY.md) — JSON logs, authenticated metrics and optional OpenTelemetry traces.
 - [Logging conventions](docs/LOGGING.md) — severity levels and failure messages for server logs.
-- [Development and CI](docs/CI.md) — checks and releases.
+- [Contributor workflow](docs/CI.md) — local checks and review.
