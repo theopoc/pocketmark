@@ -79,11 +79,10 @@ packaged assets and run `python3 scripts/sync_ui_assets.py` to check shared asse
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
 | [ci.yml](../.github/workflows/ci.yml) | pull request, push to `main` | Per-component checks, Go tests on PostgreSQL 18, container image build and scan, browser journey. |
-| [pr-title.yml](../.github/workflows/pr-title.yml) | pull request | Conventional Commit title for the squash commit. |
 | [security.yml](../.github/workflows/security.yml) | push to `main`, weekly | CodeQL (Go, JavaScript, workflows), `govulncheck`, image scan reported to code scanning. |
 | [release.yml](../.github/workflows/release.yml) | push to `main` | release-please pull request; merging it tags the version and publishes the image and extension package. |
 
-`ci.yml` skips the jobs of components a change does not touch. In branch protection, require its final `CI` job (it fails when any job fails and accepts skipped ones) and `Conventional Commit title`. Jobs call the same Make targets as the local checks. Actions are pinned by commit SHA and each job declares its own minimal permissions.
+`ci.yml` skips the jobs of components a change does not touch. In branch protection, require its final `CI` job: it fails when any job fails and accepts skipped ones. Jobs call the same Make targets as the local checks. Actions are pinned by commit SHA and each job declares its own minimal permissions.
 
 `golangci-lint` (default linters, [.golangci.yml](../.golangci.yml)) reports only issues introduced by a change. The existing code still has findings; run `golangci-lint run ./...` to list them.
 
