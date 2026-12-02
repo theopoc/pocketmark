@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1](https://github.com/theopoc/pocketmark/compare/v2.1.0...v2.1.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** bump klauspost/compress to v1.20.2 for GO-2026-6865 ([#250](https://github.com/theopoc/pocketmark/issues/250)) ([cebf60f](https://github.com/theopoc/pocketmark/commit/cebf60f1c6901ac18ec4a5355172614b6d854666))
+
 ## [2.1.0](https://github.com/theopoc/pocketmark/compare/v2.0.0...v2.1.0) (2026-12-01)
 
 
