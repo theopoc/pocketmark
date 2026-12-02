@@ -110,21 +110,43 @@ any tag or distribution build is created.
 | Validation | Checks |
 | --- | --- |
 | PR title | Commitlint on the squash commit title; runs on every PR, including Markdown-only ones. |
-| Quality | Formatting/vet, checksums/tidy, syntax, actionlint and GoReleaser configuration. |
+| Quality | Formatting/vet, checksums/tidy, syntax, actionlint, GoReleaser configuration, and the Python and expression regressions for workflows and release scripts. |
 | Security | Redacted Gitleaks, reachable Go vulnerabilities, npm audits, Swagger vendor equality and Retire.js. |
 | SAST | Parallel full CodeQL analysis for Go and JavaScript; findings or incomplete results block. |
-| Tests | Native Go race tests on AMD64 and ARM64; Python and expression regressions run once on AMD64. |
+| Tests | Native Go race tests on AMD64, and on ARM64 when the [scope](#validation-scope) asks for it. |
 | Web and extension | JavaScript tests, production frontend with a disposable server, Chromium selectors and extension ZIP validation, once on AMD64. |
 
-A `Changes` job lists the PR's files through the API. When every changed file (including
-rename sources) is Markdown under `docs/`, the repository root, `.github/` or `.claude/`,
-Quality, Security, SAST, Tests and Web and extension are skipped; the PR title check still runs.
-Markdown under `internal/webui/` (embedded) and `extension/` (packaged) counts as code. Schedule,
-dispatch and `workflow_call` runs always validate everything. The workflow itself must keep
-running (no `paths-ignore`), otherwise the required `CI` check would stay pending and block merging.
+### Validation scope
+
+A `Changes` job lists the PR's files (including rename sources) through the API and selects a scope:
+
+| Scope | Changed files | Jobs |
+| --- | --- | --- |
+| `none` | Only Markdown under `docs/`, the repository root, `.github/` or `.claude/`. | PR title. |
+| `light` | The above plus `release.yml`, `renovate-config.yml`, `.github/renovate.json5`, `.pre-commit-config.yaml`, `version.txt` or `.release-please-manifest.json`. | PR title, Quality, Security. |
+| `full` | Anything else, or an empty file list. | Everything. |
+
+Markdown under `internal/webui/` (embedded) and `extension/` (packaged) counts as code, and so does
+`ci.yml` itself. A PR at the API's 3000-file listing limit is always `full`. No SAST, Go or browser test reads the `light` files; Quality lints the workflows and
+runs their Python and expression regressions, so keep those tests in Quality. The PR title check runs
+on every PR.
+
+In the `full` scope a PR runs the Go tests on AMD64 only, unless it changes `go.mod`, `go.sum`,
+`frontend/package.json`, `frontend/package-lock.json`, `ci.yml` or a `_amd64`/`_arm64` Go or
+assembly file; ARM64 repeats the same suite on a second runner.
+
+Schedule, dispatch and `workflow_call` runs always validate everything on both architectures. The one
+exception is a dispatch on a `release-please--*` branch, which `release.yml` sends after updating the
+version PR: the scope then comes from that branch's comparison with `main`, normally `light`
+(changelog, version and manifest). The merged version PR is still validated in full, through
+`workflow_call`, before any tag exists, and the `CI` job rejects any smaller scope for such a call.
+That full run, the first on both architectures for ARM64-exempt PRs, happens after the merge: run
+`gh workflow run ci.yml --ref main` and wait for it [before merging a version PR](RELEASE.md#publish-a-version).
+The workflow itself must keep running (no `paths-ignore`), otherwise the required `CI` check would stay
+pending and block merging.
 
 The final **CI** job depends on every validation job and rejects failed or cancelled
-results; it accepts skipped results only for the five heavy jobs on a Markdown-only PR. Configure the **Protect main** ruleset to require this stable
+results; it accepts a skipped job only when the scope excludes it. Configure the **Protect main** ruleset to require this stable
 `CI` check from GitHub Actions with strict branch updates. Migrating an existing
 ruleset requires replacing the previous nine check names, including the removed
 `Build (amd64)`, `Build (arm64)` and `Extension` checks. Workflow YAML does not
@@ -157,8 +179,8 @@ The deterministic container smoke test does not depend on public websites. The s
 CodeQL actions are SHA-pinned and run the bundled `security-extended` queries for
 Go and JavaScript. `CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'` disables automatic
 PR diff filtering so the pre-merge gate evaluates the same complete source as
-main. Both language jobs run on every PR and are individually required by branch
-protection. The SARIF gate also rejects reports declaring an
+main. Both language jobs run on every PR in the `full` [scope](#validation-scope) and count
+towards the aggregate `CI` check. The SARIF gate also rejects reports declaring an
 incremental mode, even if they have no findings. The Go build forces compilation for extraction. JavaScript excludes test harnesses and compiled application bundles and upstream minified
 vendor assets; the latter are covered by dependency scanning. Reports stay in
 short-lived artifacts, without uploading databases or requiring code-scanning
@@ -234,7 +256,7 @@ The [Renovate GitHub App](https://github.com/apps/renovate), installed on this r
 
 Every update waits seven days after publication (`minimumReleaseAge`), and each npm inventory sets `min-release-age=7` in `.npmrc` so transitive packages and lockfile maintenance obey the same delay. Security updates ignore the schedule and the delay. If npm refuses a fresh transitive security fix, add the package to `min-release-age-exclude` for that update.
 
-Enable the repository's **Allow auto-merge** setting while retaining the active **Protect main** ruleset above. Renovate enables GitHub's native squash auto-merge on minor, patch, digest and lockfile PRs; GitHub merges them only when the required `CI` check passes on an up-to-date branch, and Renovate rebases branches that fall behind `main`. Major updates (including a new Go minor and security fixes needing a major bump) carry the `major` label, are never auto-merged, and wait for the owner to review and merge. Keep the aggregate `CI` check required with strict branch updates and no bypass actors: the server-side ruleset, not Renovate, blocks failing PRs. Keep **Dependabot alerts** on, since Renovate reads them for security updates, and **Dependabot security updates** off. Minor and patch updates to Actions and to `tools/quality` (Release Please, expression tests) auto-merge like the rest once CI passes and the seven days elapse; accepted trade-off. The dedicated `renovate-config.yml` workflow validates `.github/renovate.json5` with a pinned `renovate-config-validator`, only when that file or the workflow changes. Quality checks that npm honours `min-release-age` (npm 11.10 or later); it is not a required check on its own.
+Enable the repository's **Allow auto-merge** setting while retaining the active **Protect main** ruleset above. Renovate enables GitHub's native squash auto-merge on minor, patch, digest and lockfile PRs; GitHub merges them only when the required `CI` check passes on an up-to-date branch, and Renovate rebases those branches when they fall behind `main`. Major updates (including a new Go minor and security fixes needing a major bump) carry the `major` label, are never auto-merged, and wait for the owner to review and merge. Renovate rebases them only on conflict (`rebaseWhen: 'conflicted'`), so they do not rerun CI after every merge to `main`: before merging one, tick the rebase checkbox in its PR body and wait for CI. Keep the aggregate `CI` check required with strict branch updates and no bypass actors: the server-side ruleset, not Renovate, blocks failing PRs. Keep **Dependabot alerts** on, since Renovate reads them for security updates, and **Dependabot security updates** off. Minor and patch updates to Actions and to `tools/quality` (Release Please, expression tests) auto-merge like the rest once CI passes and the seven days elapse; accepted trade-off. The dedicated `renovate-config.yml` workflow validates `.github/renovate.json5` with a pinned `renovate-config-validator`, only when that file or the workflow changes. Quality checks that npm honours `min-release-age` (npm 11.10 or later); it is not a required check on its own.
 
 Commitlint runs in Quality with the conventional configuration and a locked
 CI-only dependency inventory under `tools/quality/`. PR titles reach the CLI via
@@ -245,7 +267,7 @@ SQLite. Commitlint's other conventional defaults apply, including a 100-characte
 header limit. Only the title is checked because it becomes the squash commit;
 intermediate commits are not checked. Dispatch, push and scheduled runs validate
 source rather than PR metadata. Metadata edits rerun the full suite and title
-validation together (title validation alone for Markdown-only PRs). For a future busy repository, consider an independent
+validation together, within the PR's [scope](#validation-scope). For a future busy repository, consider an independent
 required metadata check and `merge_group` support before enabling a merge queue.
 
 ## Reproduce locally
@@ -279,7 +301,7 @@ Backup tests use three S3 targets:
 - **Garage from the dev stack**: `make up` starts a single-node Garage (`dev-garage`) that bootstraps its own layout, access key and `pocketmark-dev` bucket. Its S3 API is published on the second port of the worktree's block (`s3:` line of `make up`). Data lives in tmpfs and `make up` recreates the container, so each stack starts with an empty bucket. The access key, secret and RPC secret are generated once per worktree in `.env.worktree` and removed by `make down`. The dev app receives this destination through `POCKETMARK_BACKUP_S3_*` (schedule left paused). `make test` exports the file's `POCKETMARK_TEST_S3_*` values, which enables the `TestGarage*` tests: real round trip, connection test, error diagnoses, retention deletion and multipart upload. Without a stack these tests skip; with `.env.worktree` present but the stack stopped they fail. Garage does not run in CI.
 - **In-memory S3 (`tools/go/fakes3`, gofakes3)**: `scripts/smoke_frontend.py` builds and starts it for the browser journey. The journey configures the destination through the real form, checks a failed and a successful connection test, then backs up a custom library and checks the stored object. It accepts one generated access key ID and does not verify signatures. The Docker smoke has no such server and skips that journey.
 
-Frontend and extension regressions run once in the Web and extension job on every validation run. Selector Chromium checks run in ordinary source CI; the container journey runs during release, and ordinary source CI does not build containers.
+Frontend and extension regressions run once in the Web and extension job on every `full` validation run. Selector Chromium checks run in ordinary source CI; the container journey runs during release, and ordinary source CI does not build containers.
 
 The release expression regression checks use `@actions/expressions` only as a temporary CI/test tool; it is not an application or frontend dependency. They read the expression directly from the workflow and cover missing/empty PR outputs after a version PR is merged, ordinary opened PRs, and malformed output. Reproduce them locally with:
 

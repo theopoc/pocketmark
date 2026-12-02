@@ -20,8 +20,13 @@ Use artifacts built from the current clean commit; verification rejects another 
 
 1. Release Please updates the version PR and changelog on ordinary main pushes.
    Its action uses `skip-github-release: true`; no tag is created at this stage.
-   The workflow explicitly dispatches CI on the bot-created PR branch.
-2. Approve and merge the version PR when publication is intended. The release
+   The workflow explicitly dispatches CI on the bot-created PR branch; that run only
+   covers the [`light` scope](CI.md#validation-scope) of a version-only change.
+2. Before merging, run `gh workflow run ci.yml --ref main` and wait for it to pass: it is
+   the full validation on both architectures, and the version PR adds only version files
+   to that tree. A failure found after the merge blocks the release until a fix is merged
+   and released as the next version.
+   Approve and merge the version PR when publication is intended. The release
    workflow uses the native `pull_request: closed` event and checks its merged
    state, repository and Release Please label. The event supplies the PR number
    and merge SHA without a commit-to-PR API lookup. It calls `ci.yml` at that

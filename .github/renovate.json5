@@ -60,10 +60,12 @@
       addLabels: ['patch'],
     },
     // Never auto-merge a major update, including a security fix that needs one:
-    // the owner merges it after review.
+    // the owner merges it after review. It waits for that review, so rebase it only on
+    // conflict instead of rerunning CI after every merge to main.
     {
       matchUpdateTypes: ['major'],
       automerge: false,
+      rebaseWhen: 'conflicted',
       addLabels: ['major'],
     },
     // Minor and patch updates share one PR per ecosystem, at most two PRs each.
@@ -104,6 +106,7 @@
       matchUpdateTypes: ['minor', 'major'],
       groupName: 'go toolchain',
       automerge: false,
+      rebaseWhen: 'conflicted',
       addLabels: ['major'],
     },
     // Deployment file: users pull Postgres patches by tag.

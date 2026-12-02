@@ -118,31 +118,151 @@ class PipelineTests(unittest.TestCase):
         self.assertIn('needs: [source, images, github]', job('index'))
         self.assertNotIn('if: always()', job('index'))
 
+    def scope(self, files=(), pr='42', release_head='', changed_files='', expect_failure=False):
+        """Run the Changes job against a synthetic GitHub file listing.
+
+        A file is a name or a (name, previous name) pair. The stub answers both API shapes
+        and applies the workflow's own --jq filter with the real jq.
+        """
+        self.tool('gh', """
+            import json, os, subprocess, sys
+            args = sys.argv[1:]
+            open('gh-args', 'w').write(' '.join(args))
+            if os.environ['GH_FAILS']: sys.exit(1)
+            files = json.loads(os.environ['GH_FILES'])
+            if '--jq' in args:
+                sys.exit(subprocess.run(['jq', '-r', args[args.index('--jq') + 1]],
+                                        input=json.dumps(files), text=True).returncode)
+            print(json.dumps({'files': files}))
+        """)
+        ci = (ROOT / '.github/workflows/ci.yml').read_text()
+        listing = [{'filename': f} if isinstance(f, str) else {'filename': f[0], 'previous_filename': f[1]}
+                   for f in files]
+        (self.root / 'output').unlink(missing_ok=True)
+        result = self.execute(script('changes', '- name: Select the validation scope', ci),
+                              REPO='Example/Pocketmark', PR_NUMBER=pr, RELEASE_HEAD=release_head,
+                              CHANGED_FILES=changed_files or str(len(listing)), BASE='main',
+                              GH_FILES=json.dumps(listing), GH_FAILS='1' if expect_failure else '',
+                              GITHUB_STEP_SUMMARY=os.devnull)
+        if expect_failure:
+            self.assertNotEqual(result.returncode, 0)
+            return self.outputs()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        outputs = self.outputs()
+        return outputs['scope'], json.loads(outputs['archs'])
+
+    def test_ci_scope_follows_the_changed_files(self):
+        both, amd64 = ['amd64', 'arm64'], ['amd64']
+        cases = {
+            ('docs/CI.md', 'README.md', '.github/pull_request_template.md'): ('none', both),
+            ('.github/workflows/release.yml', 'docs/CI.md'): ('light', both),
+            ('.github/renovate.json5',): ('light', both),
+            ('.github/workflows/renovate-config.yml', '.pre-commit-config.yaml'): ('light', both),
+            ('version.txt', '.release-please-manifest.json', 'CHANGELOG.md'): ('light', both),
+            ('internal/server/server.go', 'docs/API.md'): ('full', amd64),
+            ('frontend/src/App.tsx',): ('full', amd64),
+            ('go.mod', 'go.sum'): ('full', both),
+            ('frontend/package-lock.json',): ('full', both),
+            ('.github/workflows/ci.yml', '.github/workflows/release.yml'): ('full', both),
+            ('internal/capture/probe_arm64.go',): ('full', both),
+            ('internal/capture/probe_amd64.s',): ('full', both),
+            # Shipped Markdown, CodeQL configuration and lookalike names are code.
+            ('internal/webui/static/help.md',): ('full', amd64),
+            ('extension/README.md',): ('full', amd64),
+            ('.github/codeql.yml',): ('full', amd64),
+            ('docs/notes.md', 'internal/store/store.go'): ('full', amd64),
+            ('Dockerfile',): ('full', amd64),
+            ('internal/version.txt',): ('full', amd64),
+            ('.github/workflows/release.yml.bak',): ('full', amd64),
+            ('.github/workflows/nested/release.yml',): ('full', amd64),
+            # A source renamed to a document or to tooling still counts as that source.
+            (('docs/server.md', 'internal/server/server.go'),): ('full', amd64),
+            (('version.txt', 'go.mod'),): ('full', both),
+            (('docs/CI.md', 'docs/OLD.md'),): ('none', both),
+        }
+        for files, expected in cases.items():
+            with self.subTest(files=files):
+                self.assertEqual(self.scope(files), expected)
+        args = (self.root / 'gh-args').read_text()
+        self.assertIn('--paginate repos/Example/Pocketmark/pulls/42/files', args)
+
+    def test_ci_scope_is_full_when_the_pull_request_listing_is_capped(self):
+        self.assertEqual(self.scope(['docs/CI.md'], changed_files='2999')[0], 'none')
+        self.assertEqual(self.scope(['docs/CI.md'], changed_files='3000'), ('full', ['amd64', 'arm64']))
+
+    def test_ci_scope_is_full_without_a_pull_request_or_release_branch(self):
+        # The stub would classify this as Markdown-only if the listing were consulted.
+        self.assertEqual(self.scope(['docs/CI.md'], pr=''), ('full', ['amd64', 'arm64']))
+
+    def test_ci_scope_of_a_dispatched_release_branch_uses_its_comparison(self):
+        version = ['CHANGELOG.md', 'version.txt', '.release-please-manifest.json']
+        self.assertEqual(self.scope(version, pr='', release_head=REVISION)[0], 'light')
+        self.assertIn('compare/main...' + REVISION, (self.root / 'gh-args').read_text())
+        self.assertEqual(self.scope(version + ['cmd/pocketmark/main.go'], pr='', release_head=REVISION)[0], 'full')
+        self.assertEqual(self.scope([('version.txt', 'cmd/pocketmark/main.go')], pr='', release_head=REVISION)[0], 'full')
+        # An empty or truncated comparison never shrinks the scope.
+        self.assertEqual(self.scope([], pr='', release_head=REVISION)[0], 'full')
+        self.assertEqual(self.scope(['docs/CI.md'] * 299, pr='', release_head=REVISION)[0], 'none')
+        self.assertEqual(self.scope(['docs/CI.md'] * 300, pr='', release_head=REVISION)[0], 'full')
+
+    def test_ci_scope_fails_closed_when_the_file_listing_fails(self):
+        for env in ({'pr': '42'}, {'pr': '', 'release_head': REVISION}):
+            with self.subTest(env=env):
+                self.assertEqual(self.scope(['docs/CI.md'], expect_failure=True, **env), {})
+
+    def test_ci_jobs_run_only_in_their_scope(self):
+        ci = (ROOT / '.github/workflows/ci.yml').read_text()
+        for name in ('quality', 'security'):
+            self.assertIn("if: needs.changes.outputs.scope != 'none'", job(name, ci))
+        for name in ('sast', 'test', 'extension'):
+            self.assertIn("if: needs.changes.outputs.scope == 'full'", job(name, ci))
+        # Workflow and release script regressions must stay in a job that light changes run.
+        self.assertIn("unittest discover -s scripts -p 'test_*.py'", job('quality', ci))
+        self.assertIn('scripts/test_*_expressions.mjs', job('quality', ci))
+
     def test_ci_gate_rejects_failed_cancelled_and_skipped_validations(self):
         ci = (ROOT / '.github/workflows/ci.yml').read_text()
         command = script('gate', '- name: Require every validation job to succeed', ci)
-        heavy = ('quality', 'security', 'sast', 'test', 'extension')
+        light, heavy = ('quality', 'security'), ('sast', 'test', 'extension')
 
-        def run(code='true', event='pull_request', **results):
-            needs = {name: {'result': 'success'} for name in ('changes', 'title') + heavy}
+        def run(scope='full', event='pull_request', called='false', **results):
+            needs = {name: {'result': 'success'} for name in ('changes', 'title') + light + heavy}
             for name, status in results.items():
                 needs[name] = {'result': status}
-            return self.execute(command, RESULTS=json.dumps(needs), CODE=code, EVENT=event).returncode == 0
+            return self.execute(command, RESULTS=json.dumps(needs), SCOPE=scope, EVENT=event,
+                                CALLED=called).returncode == 0
 
+        skipped = lambda *names: {name: 'skipped' for name in names}
         self.assertTrue(run())
-        for name in ('changes', 'title') + heavy:
+        for name in ('changes', 'title') + light + heavy:
             for status in ('failure', 'cancelled', 'skipped'):
                 with self.subTest(job=name, status=status):
                     self.assertFalse(run(**{name: status}))
-        # Any failed heavy job fails the gate, whichever job it is.
-        for name in heavy:
-            with self.subTest(job=name, status='failure on a Markdown-only PR'):
-                self.assertFalse(run(code='false', **{name: 'failure'}))
-        # Markdown-only PRs skip every heavy job but still need the title check.
-        self.assertTrue(run(code='false', **{name: 'skipped' for name in heavy}))
-        self.assertFalse(run(code='false', title='failure', **{name: 'skipped' for name in heavy}))
+        # A failed or cancelled job fails the gate in every scope, whichever job it is.
+        for scope in ('none', 'light', ''):
+            for name in light + heavy:
+                for status in ('failure', 'cancelled'):
+                    with self.subTest(scope=scope, job=name, status=status):
+                        self.assertFalse(run(scope=scope, **{name: status}))
+        # Markdown-only PRs skip every validation job but still need the title check.
+        self.assertTrue(run(scope='none', **skipped(*light, *heavy)))
+        self.assertFalse(run(scope='none', title='failure', **skipped(*light, *heavy)))
+        # Light changes skip the heavy jobs only: Quality and Security stay required.
+        self.assertTrue(run(scope='light', **skipped(*heavy)))
+        for name in light:
+            with self.subTest(job=name, status='skipped on a light change'):
+                self.assertFalse(run(scope='light', **skipped(name, *heavy)))
+        # A missing scope never authorizes a skipped job.
+        self.assertFalse(run(scope='', **skipped(*heavy)))
+        # A release validation (reusable call) accepts nothing but the full scope.
+        self.assertTrue(run(called='true'))
+        self.assertFalse(run(called='true', scope='light', **skipped(*heavy)))
+        self.assertFalse(run(called='true', scope='light'))
+        self.assertFalse(run(called='true', scope='none', **skipped(*light, *heavy)))
+        self.assertIn("CALLED: ${{ inputs.revision != '' }}", job('gate', ci))
         # The title job only runs on pull requests.
         self.assertTrue(run(event='schedule', title='skipped'))
+        self.assertTrue(run(scope='light', event='workflow_dispatch', title='skipped', **skipped(*heavy)))
         self.assertFalse(run(event='pull_request', title='skipped'))
 
     def test_tag_sha_must_match_the_tested_revision_before_any_build(self):

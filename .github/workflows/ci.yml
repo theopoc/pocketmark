@@ -37,30 +37,54 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      code: ${{ steps.filter.outputs.code }}
+      scope: ${{ steps.filter.outputs.scope }}
+      archs: ${{ steps.filter.outputs.archs }}
     steps:
-      - name: Detect Markdown-only pull requests
+      - name: Select the validation scope
         id: filter
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.revision == '' && github.event.pull_request.number || '' }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files || 0 }}
+          # Release Please's PR gets CI by dispatch on its branch (release.yml).
+          RELEASE_HEAD: ${{ inputs.revision == '' && github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'release-please--') && github.sha || '' }}
+          BASE: ${{ github.event.repository.default_branch }}
         run: |
-          # Only direct PR runs can be Markdown-only; reusable calls (release) and other triggers validate everything.
-          if [[ -z "$PR_NUMBER" ]]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Include previous names so renaming a source file to .md still counts as code.
-          files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" \
-            --jq '.[] | .filename, (.previous_filename // empty)')
-          # Markdown under internal/webui/ (embedded) and extension/ (packaged) ships in artifacts.
-          if grep -qvE '^(docs/.*|[^/]+)\.md$|^\.github/[^/]+\.md$|^\.claude/.*\.md$' <<< "$files"; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
+          # full: every job. light: Quality and Security only. none: PR title only.
+          scope=full archs='["amd64","arm64"]'
+          # Include previous names so renaming a source file still counts as that source.
+          if [[ -n "$PR_NUMBER" ]] && (( CHANGED_FILES >= 3000 )); then
+            # The API lists at most 3000 files; an incomplete list never shrinks the scope.
+            files=''
+          elif [[ -n "$PR_NUMBER" ]]; then
+            files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+          elif [[ -n "$RELEASE_HEAD" ]]; then
+            # A truncated comparison (300 files) is never a version-only change.
+            files=$(gh api "repos/$REPO/compare/$BASE...$RELEASE_HEAD" | jq -r 'if (.files | length) < 300
+              then .files[] | .filename, (.previous_filename // empty) else "truncated" end')
           else
-            echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "Markdown-only change: skipping validation jobs." >> "$GITHUB_STEP_SUMMARY"
+            # Reusable calls (release), schedules and other dispatches validate everything.
+            files=''
           fi
+          # Markdown under internal/webui/ (embedded) and extension/ (packaged) ships in artifacts.
+          docs='^(docs/.*|[^/]+)\.md$|^\.github/[^/]+\.md$|^\.claude/.*\.md$'
+          # Release and Renovate tooling that no SAST, Go or browser test reads; the merged
+          # version PR is validated in full by release.yml before it is tagged.
+          meta='^\.github/(renovate\.json5|workflows/(release|renovate-config)\.yml)$|^\.pre-commit-config\.yaml$|^version\.txt$|^\.release-please-manifest\.json$'
+          if [[ -n "$files" ]]; then
+            if ! grep -qvE "$docs" <<< "$files"; then
+              scope=none
+            elif ! grep -qvE "$docs|$meta" <<< "$files"; then
+              scope=light
+            elif ! grep -qE '^(go\.(mod|sum)|frontend/package(-lock)?\.json|\.github/workflows/ci\.yml)$|_(amd64|arm64)(_test)?\.(go|s)$' <<< "$files"; then
+              # ARM64 repeats the AMD64 suite: keep it only for toolchain, dependency and CI changes.
+              archs='["amd64"]'
+            fi
+          fi
+          printf 'scope=%s\narchs=%s\n' "$scope" "$archs" >> "$GITHUB_OUTPUT"
+          echo "Validation scope: $scope, test architectures: $archs" >> "$GITHUB_STEP_SUMMARY"
 
   title:
     name: PR title
@@ -87,7 +111,7 @@ jobs:
   quality:
     name: Quality
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.scope != 'none'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -111,6 +135,13 @@ jobs:
           done
       - name: Test Commitlint title validation
         run: node --test tools/quality/*.test.cjs
+      - name: Test release packaging and workflow scripts
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Test workflow expressions
+        run: |
+          ACTIONS_EXPRESSIONS_PATH="$GITHUB_WORKSPACE/tools/quality/node_modules/@actions/expressions/dist/index.js" \
+            RELEASE_WORKFLOW_PATH="$GITHUB_WORKSPACE/.github/workflows/release.yml" \
+            node --test scripts/test_*_expressions.mjs
       - run: go mod verify
       - run: go mod tidy -diff
       - run: make check
@@ -130,7 +161,7 @@ jobs:
   security:
     name: Security
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.scope != 'none'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -173,7 +204,7 @@ jobs:
   sast:
     name: SAST (${{ matrix.language }})
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -225,17 +256,13 @@ jobs:
   test:
     name: Tests (${{ matrix.arch }})
     needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ matrix.runner }}
+    if: needs.changes.outputs.scope == 'full'
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
+        arch: ${{ fromJSON(needs.changes.outputs.archs) }}
     services:
       postgres:
         image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
@@ -271,16 +298,6 @@ jobs:
       - name: Summarize test timings
         if: always()
         run: python3 scripts/test_timings.py test-results.log >> "$GITHUB_STEP_SUMMARY"
-      - name: Test release packaging
-        if: matrix.arch == 'amd64'
-        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
-      - name: Test workflow expressions
-        if: matrix.arch == 'amd64'
-        run: |
-          npm ci --prefix tools/quality --ignore-scripts --no-audit --no-fund
-          ACTIONS_EXPRESSIONS_PATH="$GITHUB_WORKSPACE/tools/quality/node_modules/@actions/expressions/dist/index.js" \
-            RELEASE_WORKFLOW_PATH="$GITHUB_WORKSPACE/.github/workflows/release.yml" \
-            node --test scripts/test_*_expressions.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -291,7 +308,7 @@ jobs:
   extension:
     name: Web and extension
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -346,12 +363,17 @@ jobs:
       - name: Require every validation job to succeed
         env:
           RESULTS: ${{ toJSON(needs) }}
-          CODE: ${{ needs.changes.outputs.code }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
           EVENT: ${{ github.event_name }}
+          CALLED: ${{ inputs.revision != '' }}
         run: |
-          # Heavy jobs are skipped only for Markdown-only PRs; the title job only runs on PRs.
-          jq -e --arg code "$CODE" --arg event "$EVENT" '
+          # A job may be skipped only when the scope excludes it; the title job only runs on PRs.
+          # A reusable call validates a release source: nothing may shrink its scope.
+          jq -e --arg scope "$SCOPE" --arg event "$EVENT" --arg called "$CALLED" '
             .changes.result == "success"
+            and ($called == "false" or $scope == "full")
             and (.title.result == "success" or (.title.result == "skipped" and $event != "pull_request"))
-            and all([.quality, .security, .sast, .test, .extension][]; .result == "success" or ($code == "false" and .result == "skipped"))
+            and all([.quality, .security][]; .result == "success" or ($scope == "none" and .result == "skipped"))
+            and all([.sast, .test, .extension][];
+              .result == "success" or (($scope == "none" or $scope == "light") and .result == "skipped"))
           ' <<< "$RESULTS"
