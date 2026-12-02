@@ -7,7 +7,7 @@ no Linkwarden extension or service is involved. Requires Chrome 120 or newer.
 
 1. Open `chrome://extensions` and enable **Developer mode**.
 2. Choose **Load unpacked**, then select this `extension/` directory. Alternatively,
-   extract `pocketmark-extension.zip` and select the extracted folder.
+   extract `pocketmark-extension-X.Y.Z.zip` and select the extracted folder.
 3. In Pocketmark, sign in and open **Settings → API keys** and create a dedicated key with the **Editor** role.
 4. Open the extension on a regular HTTP(S) page. Under **Connection settings**,
    enter the Pocketmark server origin and the key, then click **Connect**.

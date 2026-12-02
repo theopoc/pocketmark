@@ -1,0 +1,96 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices",
+    ":semanticCommits",
+    "customManagers:githubActionsVersions"
+  ],
+  "timezone": "Europe/Paris",
+  "schedule": ["before 7am on monday"],
+  "minimumReleaseAge": "7 days",
+  "prConcurrentLimit": 5,
+  "dependencyDashboard": { "enabled": true },
+  "postUpdateOptions": ["gomodTidy"],
+  "pre-commit": { "enabled": true },
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "schedule": ["at any time"],
+    "minimumReleaseAge": null
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 7am on the first day of the month"]
+  },
+  "platformAutomerge": true,
+  "automergeStrategy": "squash",
+  "packageRules": [
+    {
+      "description": "Compose images are updated by hand.",
+      "matchFileNames": ["compose.yaml", "compose.dev.yaml"],
+      "enabled": false
+    },
+    {
+      "description": "Runtime dependencies produce a release; tooling does not.",
+      "matchDepTypes": ["dependencies", "require"],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": ["devDependencies", "action"],
+      "semanticCommitType": "chore"
+    },
+    {
+      "description": "Browser test tooling never ships in the application.",
+      "matchFileNames": ["e2e/**", "tools/go/**"],
+      "semanticCommitType": "chore"
+    },
+    {
+      "description": "Keep the go directive and the builder image on the same toolchain.",
+      "groupName": "go toolchain",
+      "matchDepNames": ["go", "golang"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Toolchain and base images change the shipped binary and image.",
+      "matchFileNames": ["Dockerfile", "go.mod"],
+      "matchDepNames": ["go", "golang", "alpine"],
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "Match min-release-age in the .npmrc files; the best-practices preset lowers npm to 3 days.",
+      "matchDatasources": ["npm"],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Keep .nvmrc and the builder image on the same Node.js.",
+      "groupName": "node runtime",
+      "matchDepNames": ["node"]
+    },
+    {
+      "groupName": "frontend non-major",
+      "matchFileNames": ["frontend/**"],
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "groupName": "e2e tooling",
+      "matchFileNames": ["e2e/**"]
+    },
+    {
+      "groupName": "github actions",
+      "matchManagers": ["github-actions"]
+    },
+    {
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "automerge": true
+    },
+    {
+      "matchUpdateTypes": ["digest", "pinDigest"],
+      "automerge": true
+    }
+  ]
+}
