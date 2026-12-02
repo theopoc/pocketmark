@@ -15,7 +15,7 @@ concurrency:
 
 env:
   # renovate: datasource=go depName=golang.org/x/vuln
-  GOVULNCHECK_VERSION: v1.1.4
+  GOVULNCHECK_VERSION: v1.10.0
 
 jobs:
   codeql:

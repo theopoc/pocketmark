@@ -15,7 +15,7 @@ env:
   # renovate: datasource=go depName=github.com/rhysd/actionlint
   ACTIONLINT_VERSION: v1.7.12
   # renovate: datasource=go depName=golang.org/x/vuln
-  GOVULNCHECK_VERSION: v1.1.4
+  GOVULNCHECK_VERSION: v1.10.0
   # renovate: datasource=github-releases depName=golangci/golangci-lint
   GOLANGCI_LINT_VERSION: v2.15.0
   POCKETMARK_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
@@ -142,12 +142,12 @@ jobs:
         run: npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
       - name: Lint and check formatting
         run: npm run check --prefix frontend
+      - name: Build
+        run: npm run build --prefix frontend
       - name: Unit tests
         run: |
           npm test --prefix frontend
           node --test internal/webui/*.test.cjs
-      - name: Build
-        run: npm run build --prefix frontend
 
   backend:
     name: Backend static checks
