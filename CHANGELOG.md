@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.2](https://github.com/theopoc/pocketmark/compare/v2.1.1...v2.1.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **security:** require BusyBox 1.37.0-r32 for CVE-2026-140044 ([#253](https://github.com/theopoc/pocketmark/issues/253)) ([d44190a](https://github.com/theopoc/pocketmark/commit/d44190a78cf9404783739da3c49c60e6f56376e8))
+
 ## [2.1.1](https://github.com/theopoc/pocketmark/compare/v2.1.0...v2.1.1) (2026-12-02)
 
 
