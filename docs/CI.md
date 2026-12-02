@@ -2,7 +2,7 @@
 
 ## Development and merge policy
 
-Use short-lived branches from current `main`, one focused PR per change, and a Conventional Commit title such as `fix(api): reject invalid tokens`. Avoid long-lived `develop` or release branches for this single-maintainer project. The repository has no CI pipeline or automated release tooling: the local checks below are the delivery gates.
+Use short-lived branches from current `main`, one focused PR per change, and a Conventional Commit title such as `fix(api): reject invalid tokens`. Avoid long-lived `develop` or release branches for this single-maintainer project. [GitHub Actions](#github-actions) repeats the local checks on every pull request and publishes releases; run the local checks below before pushing.
 
 For every tracked change, including documentation, use this delivery procedure:
 
@@ -73,6 +73,31 @@ For branding changes, inventory and verify initialization, sign-in/MFA,
 library/navigation, settings, API documentation, favicon/installable app, extension
 and README in both themes and desktop/phone layouts where applicable. Verify
 packaged assets and run `python3 scripts/sync_ui_assets.py` to check shared assets.
+
+## GitHub Actions
+
+| Workflow | Trigger | Purpose |
+| --- | --- | --- |
+| [ci.yml](../.github/workflows/ci.yml) | pull request, push to `main` | Per-component checks, Go tests on PostgreSQL 18, container image build and scan, browser journey. |
+| [security.yml](../.github/workflows/security.yml) | push to `main`, weekly | CodeQL (Go, JavaScript, workflows), `govulncheck`, image scan reported to code scanning. |
+| [release.yml](../.github/workflows/release.yml) | push to `main` | release-please pull request; merging it tags the version and publishes the image and extension package. |
+
+`ci.yml` skips the jobs of components a change does not touch. In branch protection, require its final `CI` job: it fails when any job fails and accepts skipped ones. Jobs call the same Make targets as the local checks. Actions are pinned by commit SHA and each job declares its own minimal permissions.
+
+`golangci-lint` (default linters, [.golangci.yml](../.golangci.yml)) reports only issues introduced by a change. The existing code still has findings; run `golangci-lint run ./...` to list them.
+
+### Releases
+
+[release-please](https://github.com/googleapis/release-please) derives the next version and `CHANGELOG.md` from Conventional Commit titles on `main` (`fix` patch, `feat` minor, `!` major) and keeps one release pull request up to date. The same version is written to `extension/manifest.json`. Merging that pull request creates the `vX.Y.Z` tag and GitHub release, then:
+
+- builds the `linux/amd64` and `linux/arm64` image, refuses fixable high or critical vulnerabilities, and pushes `ghcr.io/theopoc/pocketmark` tagged `X.Y.Z`, `X.Y` and `latest` with provenance and SBOM attestations;
+- attaches `pocketmark-extension-X.Y.Z.zip` and its SHA-256 to the release.
+
+Pull requests opened with the workflow token do not start `ci.yml`. Store a fine-grained token (contents, issues and pull requests: write) as the `RELEASE_PLEASE_TOKEN` secret so the release pull request is checked. Without it the workflow falls back to the workflow token, and once `CI` is required the release pull request cannot merge until it is closed and reopened by hand.
+
+### Dependency updates
+
+[renovate.json](../renovate.json) configures the Renovate app: weekly on Monday morning, versions at least seven days old (security fixes immediately, except npm packages, where `.npmrc` enforces the same seven days), a dependency dashboard issue, and grouped updates for the Go toolchain, Node.js, frontend, browser tooling and actions. Minor and patch updates of development dependencies and actions, and digest updates, merge automatically once `CI` passes; this needs auto-merge enabled and `CI` required on `main`. Runtime dependencies, the Go toolchain and the image base use `fix(deps)` and produce a release. Compose images are updated by hand. The Dockerfile upgrades the base image's Alpine packages at build time, without version constraints.
 
 ## Local preflight and failure records
 
