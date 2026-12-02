@@ -98,7 +98,7 @@ Pull requests opened with the workflow token do not start `ci.yml`. Store a fine
 
 ### Dependency updates
 
-[renovate.json](../renovate.json) configures the Renovate app: weekly on Monday morning, versions at least seven days old (security fixes immediately, except npm packages, where `.npmrc` enforces the same seven days), a dependency dashboard issue, and grouped updates for the Go toolchain, Node.js, frontend, browser tooling and actions. Minor and patch updates of development dependencies and actions, and digest updates, merge automatically once `CI` passes; this needs auto-merge enabled and `CI` required on `main`. Runtime dependencies, the Go toolchain and the image base use `fix(deps)` and produce a release. Compose images and the `apk` constraints in the Dockerfile are updated by hand.
+[renovate.json](../renovate.json) configures the Renovate app: weekly on Monday morning, versions at least seven days old (security fixes immediately, except npm packages, where `.npmrc` enforces the same seven days), a dependency dashboard issue, and grouped updates for the Go toolchain, Node.js, frontend, browser tooling and actions. Minor and patch updates of development dependencies and actions, and digest updates, merge automatically once `CI` passes; this needs auto-merge enabled and `CI` required on `main`. Runtime dependencies, the Go toolchain and the image base use `fix(deps)` and produce a release. Compose images are updated by hand. The Dockerfile upgrades the base image's Alpine packages at build time, without version constraints.
 
 ## Local preflight and failure records
 
