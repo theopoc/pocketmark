@@ -39,7 +39,7 @@ a randomly named project with a disposable volume and loopback port, preserving
 Compose's resource and security settings. It captures six public documentation
 pages while making 200 requests at concurrency four, verifies archives and
 restart persistence, and removes its test deployment. Remote content and timings
-can change; live-network runs are optional and separate from deterministic CI.
+can change; live-network runs are optional and separate from the deterministic test suite.
 
 `--features` also exercises a resource-embedded snapshot, a 19 MiB upload/download,
 collections, bulk edits, annotations, HTML/XBEL round-trips, staged WebDAV and a
