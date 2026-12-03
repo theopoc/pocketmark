@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/theopoc/pocketmark/compare/v2.1.2...v3.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove CI and release pipeline ([#255](https://github.com/theopoc/pocketmark/issues/255))
+
+### Miscellaneous Chores
+
+* remove CI and release pipeline ([#255](https://github.com/theopoc/pocketmark/issues/255)) ([b4615fc](https://github.com/theopoc/pocketmark/commit/b4615fc21b01ca3815cccfa1a0d47647cc9415db))
+
 ## [2.1.2](https://github.com/theopoc/pocketmark/compare/v2.1.1...v2.1.2) (2026-12-02)
 
 
