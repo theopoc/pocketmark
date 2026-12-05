@@ -65,6 +65,17 @@ func (a *Server) registerAITagging(m *http.ServeMux) {
 		}
 		return ok, a.tagging.SelectModel(r.Context(), body.Model)
 	}))
+	m.HandleFunc("POST /api/ai-tagging/prompt", a.taggingAction(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var body struct {
+			Prompt string `json:"prompt"`
+		}
+		// Room for the longest prompt with every character JSON-escaped,
+		// including surrogate pairs (12 bytes per character).
+		if !decode(w, r, &body, 64*1024) {
+			return nil, nil
+		}
+		return ok, a.tagging.SetPrompt(r.Context(), body.Prompt)
+	}))
 	m.HandleFunc("POST /api/ai-tagging/test", a.taggingAction(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return ok, a.tagging.Test(r.Context())
 	}))
@@ -106,6 +117,7 @@ func (a *Server) taggingSettings(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, map[string]any{
 		"provider": state.Provider, "claude": map[string]bool{"connected": state.ClaudeConnected, "connectionIssue": state.ClaudeIssue},
 		"enabled": state.Enabled, "model": state.Model, "connected": state.Connected, "registered": state.Registered, "connectionIssue": state.ConnectionIssue,
+		"prompt": state.Prompt, "defaultPrompt": aitagprovider.DefaultPrompt, "promptMaxLength": store.MaxAITagPrompt,
 		"eligible": state.Eligible, "hasTags": state.HasTags, "remaining": state.Remaining, "blocked": state.Blocked,
 		"scan": map[string]any{"status": state.ScanStatus, "processed": state.ScanProcessed, "remaining": state.ScanRemaining, "reason": state.Blocked, "resumeAt": state.ResumeAt},
 	})

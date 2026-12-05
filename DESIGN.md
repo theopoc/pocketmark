@@ -18,6 +18,14 @@ colors:
   danger: "#b42318"
   success: "#0a6d60"
   focus: "#0b7a6b"
+  status-ready: "#0a6d60"
+  status-ready-soft: "#e2f4f1"
+  status-failed: "#b42318"
+  status-failed-soft: "#fee4e2"
+  status-pending: "#8a5300"
+  status-pending-soft: "#fff3d6"
+  status-neutral: "#5f6b7d"
+  status-neutral-soft: "#eef1f6"
 typography:
   headline:
     fontFamily: "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
@@ -81,6 +89,12 @@ components:
   bookmark-card:
     backgroundColor: "{colors.paper}"
     rounded: "{rounded.card}"
+  capture-status:
+    backgroundColor: "{colors.status-neutral-soft}"
+    textColor: "{colors.status-neutral}"
+    rounded: "999px"
+    padding: "4px 10px 4px 8px"
+    typography: "{typography.label}"
   tag:
     backgroundColor: "#eef1f6"
     textColor: "#475467"
@@ -158,7 +172,7 @@ The palette is cool and restrained; the frontmatter records the reusable CSS col
 ### Neutral
 - **Ink and muted gray-blue:** ink carries titles and body text; muted carries secondary descriptions and metadata.
 - **White paper and cool surfaces:** bg is the page ground behind floating panels, paper is the panel and content surface, and surface supports result headers, menus and secondary containers. Line defines quiet dividers.
-- **Semantic status:** success marks ready/read states; danger marks failed states and destructive affordances. Pending and processing states use amber text with explicit labels.
+- **Semantic status:** success marks ready/read states; danger marks failed states and destructive affordances. Capture status has its own `status-*` ink and `status-*-soft` tint pairs (ready, failed, pending, neutral) so badges and the reader state panel stay in step across themes; pending and processing use amber with explicit labels.
 
 **The Action Accent Rule.** Use teal for primary actions, selection and focus. Success shares the teal family and is always paired with a label and icon; failure uses red, pending uses amber.
 
@@ -186,7 +200,7 @@ Secondary surfaces use the existing palette and field boundary tokens.
 
 The selection bar inverts against the page: `--bar` (dark in the light theme, light in the dark theme) with `--bar-ink` labels and outline icons, and `--bar-danger` for the Delete icon. Hover tints the button with a translucent `--bar-ink` wash; keyboard focus uses a `--bar-ink` outline. With a hover-capable fine pointer the actions are icon-only 44px buttons with a tooltip on hover and keyboard focus, while touch devices keep visible labels. The actions are Select all, Move, Tags, Favorites, Read/Unread and Refresh captures, then Delete and the clear-selection icon, which is always icon-only. The visible label stays in each button's accessible name. There is no More menu. The bar wraps only when space requires it, without hiding actions. Read uses the circle-check icon whenever at least one selected bookmark is unread; Unread uses the clock icon when every selected bookmark is read, including selections outside the current results.
 
-Action panels use the active theme's `paper`, `ink`, `line`, `control-line` and `accent-soft` tokens. They open above their desktop trigger with protected keyboard focus. Move offers a searchable collection list and Move here; Tags retains the wrapping tag picker and explicitly replaces existing tags. Favorites and reading status offer two explicit commands without an extra apply step. Capture requests have a queue confirmation, and deletion has one destructive confirmation with Cancel focused first. Bulk actions preserve the full frozen selection. Status changes offer Undo, preserving newer metadata and status changes.
+Action panels use the active theme's `paper`, `ink`, `line`, `control-line` and `accent-soft` tokens. They open above their desktop trigger with protected keyboard focus. Move offers a searchable collection list and Move here; Tags retains the wrapping tag picker and explicitly replaces existing tags. Favorites and reading status offer two explicit commands without an extra apply step. Capture refreshes have a confirmation, and deletion has one destructive confirmation with Cancel focused first. Bulk actions preserve the full frozen selection. Status changes offer Undo, preserving newer metadata and status changes.
 
 On phones, a compact selection count, Actions launcher and clear-selection control leave room to select more bookmarks. Actions opens a bottom sheet with labeled full-width rows. Choosing an action replaces the sheet contents; Back returns to the action list without stacking dialogs. Controls have at least 44px targets, the sheet scrolls on short screens and its footer remains reachable. Actions and clear-selection use the same inverted bar colors as the desktop bar, and the sheet matches the active theme.
 
@@ -265,7 +279,17 @@ Tab enters the native radio group. Arrow keys switch destinations and slide the 
 
 ### Capture status
 
-Bookmark capture states use compact rounded badges with a text label and an icon: teal Captured, amber Queued / Saving…, red Capture failed, and neutral Not captured. Only Saving… rotates a small ring to indicate active capture. Reduced motion keeps the ring still and preserves the label. Light and dark themes use tinted backgrounds with readable semantic foregrounds; badge placement and card actions remain unchanged.
+Library cards in grid and list views render capture status through one component (`CaptureStatus`); the reader's state panel reuses the same ink and soft tokens, icons and spinner at 20px. Each badge state is a rounded pill with a 14px outline icon (2px stroke), a visible label in label type, and a tooltip that explains the state. Ink and tint come from the `status-*` / `status-*-soft` token pairs, defined for light and dark in `style.css`.
+
+| Status | Token pair | Icon | Motion |
+| --- | --- | --- | --- |
+| Waiting to capture (`pending`) | `status-pending` | spinner | rotates |
+| Saving… (`processing`) | `status-pending` | spinner | rotates |
+| Captured (`ready`) | `status-ready` | circle-check | none |
+| Capture failed (`failed`) | `status-failed` | circle-alert | none |
+| Not captured (no status) | `status-neutral` | circle-dashed | none |
+
+In-progress states share one spinner (900ms linear turn); the label, not the motion, distinguishes waiting from saving. Under `prefers-reduced-motion: reduce` the spinner is replaced by a still clock icon. The label text stays the single source of meaning: icons are decorative (`aria-hidden`), never shown alone, and color is never the only signal. The underlying status values (`pending`, `processing`, `ready`, `failed`) are unchanged; displayed wording lives in one label map. The tooltip (`title`) only adds detail for pointer users; touch and keyboard users rely on the visible label. Badge placement and card actions remain unchanged.
 
 ### Toasts
 
@@ -329,7 +353,7 @@ In grid view, Favorite sits at the right of the card header; in list view, it re
 
 Opening a bookmark displays its article in a right-hand reader panel. Lead with the article title, then the source and reading time when available. Align the title, divider and article on the same reading column. Give section headings, quotations, figures and captions distinct spacing. Images can be enlarged. Code has copy and line-wrap actions. Use captured text when a rich copy is unavailable.
 
-Show capture failures in a compact panel beneath the title. Group the status icon, known cause and retry action together. Keep any previously saved article or files accessible. Queued captures offer a status check. If there is no article or capture in progress, show one empty-state label. The toolbar provides access to the original page for web bookmarks.
+Show capture failures in a compact panel beneath the title. Group the status icon, known cause and retry action together. Keep any previously saved article or files accessible. Captures that are waiting or in progress offer a status check. If there is no article or capture in progress, show one empty-state label. The toolbar provides access to the original page for web bookmarks.
 
 ### Settings
 

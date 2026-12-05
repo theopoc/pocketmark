@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
+	"unicode"
 
 	"pocketmark/internal/aitagprovider"
 	"pocketmark/internal/observability"
@@ -25,7 +27,8 @@ type Classifier interface {
 	Models(ctx context.Context) ([]aitagprovider.Model, error)
 	Test(ctx context.Context, model string) error
 	// Classify calls beforeSend immediately before dispatching article data.
-	Classify(ctx context.Context, model string, article aitagprovider.Article, tags []string, beforeSend func(context.Context) error) ([]string, error)
+	// A blank guidance uses aitagprovider.DefaultPrompt.
+	Classify(ctx context.Context, model, guidance string, article aitagprovider.Article, tags []string, beforeSend func(context.Context) error) ([]string, error)
 }
 
 // ChatGPTPlan is a ChatGPT plan connected through OAuth.
@@ -366,6 +369,32 @@ func (t *Tagging) Disconnect(ctx context.Context, provider string) error {
 		return failed(t.chatgpt.Disconnect(ctx), ChatGPT)
 	})
 }
+
+// SetPrompt saves the owner's tagging guidance. A blank prompt, or one equal
+// to the built-in guidance, restores the default. A change releases every
+// in-flight lease, so a request already sent with the old guidance cannot
+// apply its tags; this replica also cancels its own request. The bookmark is
+// then classified again with the new guidance.
+func (t *Tagging) SetPrompt(ctx context.Context, prompt string) error {
+	prompt = strings.TrimFunc(strings.ReplaceAll(prompt, "\r\n", "\n"), promptSpace)
+	if prompt == aitagprovider.DefaultPrompt {
+		prompt = ""
+	}
+	return t.settings(ctx, true, func(state store.AITagStatus) error {
+		if prompt == state.Prompt {
+			return nil
+		}
+		if err := t.store.SetAITagPrompt(ctx, prompt); err != nil {
+			return err
+		}
+		t.stopActive()
+		return nil
+	})
+}
+
+// promptSpace matches String.prototype.trim in the settings page, so the
+// length the owner sees is the length the server checks.
+func promptSpace(r rune) bool { return r == '\uFEFF' || (r != '\u0085' && unicode.IsSpace(r)) }
 
 // Scan queues every untagged website bookmark.
 func (t *Tagging) Scan(ctx context.Context) error {

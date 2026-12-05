@@ -10,6 +10,7 @@ import {
 } from "./features/library/navigation";
 import { iconPaths } from "./lib/icons";
 import { renderBookmarks } from "./features/library/bookmarks";
+import { createCapturePolling } from "./features/library/capture-polling.js";
 import PocketmarkWorkspace from "./features/workspace.js";
 import PocketmarkReader from "./features/reader.js";
 import PocketmarkBulk from "./features/bulk.js";
@@ -24,6 +25,11 @@ import PocketmarkNameLimit from "../../internal/webui/static/name-limit.js";
 
 export function createApplication() {
   const lifecycle = createLifecycle(window);
+  const capturePolling = createCapturePolling({
+    lifecycle,
+    refresh: () => refresh(true),
+    isHidden: () => document.hidden,
+  });
   const $ = (id) => document.getElementById(id);
   PocketmarkSelect.enhanceAll(document);
   const state = {
@@ -45,7 +51,6 @@ export function createApplication() {
     collections: [],
     editing: null,
     request: 0,
-    timer: null,
     signedIn: false,
     sort: "newest",
     status: "",
@@ -207,7 +212,7 @@ export function createApplication() {
         dialog.close();
     });
     if (state.settingsSection) {
-      lifecycle.cancelTimeout(state.timer);
+      capturePolling.stop();
       state.request++;
       focusSettings();
       if (!wasSettings) await loadSettings();
@@ -719,7 +724,7 @@ export function createApplication() {
     state.links = [];
     bulk.clear();
     state.request++;
-    lifecycle.cancelTimeout(state.timer);
+    capturePolling.stop();
     reader.close();
     bulk.close();
     document
@@ -1654,7 +1659,7 @@ export function createApplication() {
 
   async function refresh(quiet = false) {
     if (!state.signedIn || state.settingsSection) return;
-    lifecycle.cancelTimeout(state.timer);
+    capturePolling.stop();
     const request = ++state.request;
     refreshRequest = request;
     setRefreshBusy(true);
@@ -1731,8 +1736,7 @@ export function createApplication() {
       )
         move($("bookmark-grid"), [{ opacity: 0.75 }, { opacity: 1 }]);
       renderedLibraryRoute = destination;
-      if (stats.pending && !document.hidden)
-        state.timer = lifecycle.timeout(() => refresh(true), 5000);
+      capturePolling.update(stats);
     } catch (error) {
       if (request !== state.request) return;
       libraryLoading = false;
@@ -2522,7 +2526,7 @@ export function createApplication() {
     }
   });
   lifecycle.listen(document, "visibilitychange", () => {
-    if (document.hidden) lifecycle.cancelTimeout(state.timer);
+    if (document.hidden) capturePolling.stop();
     else if (state.signedIn) refresh(true);
   });
 

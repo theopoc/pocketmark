@@ -13,6 +13,7 @@ import (
 
 	"pocketmark/internal/aitagging"
 	"pocketmark/internal/aitagprovider"
+	"pocketmark/internal/store"
 )
 
 // AI tagging rules are covered by internal/aitagging. These tests check the
@@ -52,7 +53,7 @@ func (p *testTagProvider) Models(ctx context.Context) ([]aitagprovider.Model, er
 }
 func (p *testTagProvider) Test(context.Context, string) error { return p.testErr }
 func (p *testTagProvider) Disconnect(context.Context) error   { p.connected = false; return nil }
-func (p *testTagProvider) Classify(ctx context.Context, _ string, _ aitagprovider.Article, _ []string, beforeSend func(context.Context) error) ([]string, error) {
+func (p *testTagProvider) Classify(ctx context.Context, _, _ string, _ aitagprovider.Article, _ []string, beforeSend func(context.Context) error) ([]string, error) {
 	if err := beforeSend(ctx); err != nil {
 		return nil, err
 	}
@@ -77,7 +78,7 @@ func (p *testClaudeProvider) Models(context.Context) ([]aitagprovider.Model, err
 	return []aitagprovider.Model{{ID: aitagprovider.DefaultClaudeModel, Name: "Claude Haiku 5.5"}}, nil
 }
 func (p *testClaudeProvider) Test(context.Context, string) error { return p.testErr }
-func (p *testClaudeProvider) Classify(context.Context, string, aitagprovider.Article, []string, func(context.Context) error) ([]string, error) {
+func (p *testClaudeProvider) Classify(context.Context, string, string, aitagprovider.Article, []string, func(context.Context) error) ([]string, error) {
 	return nil, errors.New("unexpected classification request")
 }
 
@@ -150,6 +151,32 @@ func TestAITagSettingsRoutesAndCreationWakeup(t *testing.T) {
 	post("model", `{"model":"fixture"}`, 200)
 	post("test", "", 200)
 	post("enable", "", 200)
+	settings := func() (state struct {
+		Prompt, DefaultPrompt string
+		PromptMaxLength       int
+	}) {
+		t.Helper()
+		w := request(a, "GET", "/api/ai-tagging", "", true, nil)
+		requireStatus(t, w, 200)
+		if err := json.Unmarshal(w.Body.Bytes(), &state); err != nil {
+			t.Fatal(err)
+		}
+		return state
+	}
+	if state := settings(); state.Prompt != "" || state.DefaultPrompt != aitagprovider.DefaultPrompt || state.PromptMaxLength != store.MaxAITagPrompt {
+		t.Fatalf("default prompt settings: %+v", state)
+	}
+	post("prompt", `{"prompt":"  Prefer broad topics.\n"}`, 200)
+	if state := settings(); state.Prompt != "Prefer broad topics." {
+		t.Fatalf("saved prompt: %+v", state)
+	}
+	requireFailure(t, request(a, "POST", "/api/ai-tagging/prompt", `{"prompt":"`+strings.Repeat("x", store.MaxAITagPrompt+1)+`"}`, true, nil), 400, "the tagging prompt is too long")
+	requireStatus(t, request(a, "POST", "/api/ai-tagging/prompt", `{"prompt":"`+strings.Repeat(`\u00e9`, store.MaxAITagPrompt)+`"}`, true, nil), 200)
+	requireStatus(t, request(a, "POST", "/api/ai-tagging/prompt", `{"prompt":"`+strings.Repeat("x", 40*1024)+`"}`, true, nil), 400)
+	post("prompt", `{"prompt":""}`, 200)
+	if state := settings(); state.Prompt != "" {
+		t.Fatalf("reset prompt: %+v", state)
+	}
 	post("scan", "", 200)
 	post("resume", "", 200)
 
