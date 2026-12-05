@@ -226,7 +226,7 @@ func (c *Claude) list(ctx context.Context, key string) ([]Model, error) {
 	return list, nil
 }
 
-func (c *Claude) Classify(ctx context.Context, model string, article Article, tags []string, beforeSend func(context.Context) error) ([]string, error) {
+func (c *Claude) Classify(ctx context.Context, model, guidance string, article Article, tags []string, beforeSend func(context.Context) error) ([]string, error) {
 	allowed, prompt, err := prepare(model, article, tags)
 	if err != nil {
 		return nil, err
@@ -240,7 +240,7 @@ func (c *Claude) Classify(ctx context.Context, model string, article Article, ta
 	// the tokens actually generated.
 	body, err := json.Marshal(map[string]any{
 		"model": model, "max_tokens": 16000,
-		"system":   taggingInstructions,
+		"system":   Instructions(guidance),
 		"messages": []map[string]string{{"role": "user", "content": prompt}},
 		"output_config": map[string]any{
 			"effort": "low",
@@ -295,6 +295,6 @@ func (c *Claude) Classify(ctx context.Context, model string, article Article, ta
 }
 
 func (c *Claude) Test(ctx context.Context, model string) error {
-	tags, err := c.Classify(ctx, model, sampleArticle, sampleTags, nil)
+	tags, err := c.Classify(ctx, model, "", sampleArticle, sampleTags, nil)
 	return checkSample(tags, err)
 }
