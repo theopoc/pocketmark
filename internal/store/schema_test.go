@@ -405,7 +405,9 @@ func TestAITagPromptUpgradeKeepsSettingsAcrossRestart(t *testing.T) {
 CREATE TABLE pocketmark_migrations(version integer PRIMARY KEY);
 INSERT INTO pocketmark_migrations VALUES (1),(2),(3),(4),(5),(6),(7),(8);
 INSERT INTO ai_tag_settings(id,enabled,model,provider) VALUES(1,true,'legacy-model','claude');`)
-	db.Close()
+	if closeErr := db.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,6 +439,8 @@ INSERT INTO ai_tag_settings(id,enabled,model,provider) VALUES(1,true,'legacy-mod
 				t.Fatal("database accepted an over-long prompt")
 			}
 		}
-		s.Close()
+		if err = s.Close(); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
