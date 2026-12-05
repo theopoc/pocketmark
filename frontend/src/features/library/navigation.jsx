@@ -27,11 +27,11 @@ export function renderBreadcrumbs(element, crumbs, disabled) {
 
 export function renderFilters(
   element,
-  { query, activeTags, onClearSearch, onRemoveTag },
+  { query, activeTags, onClearSearch, onRemoveTag, status, onClearStatus },
 ) {
   renderRegion(
     element,
-    query || activeTags.length ? (
+    query || activeTags.length || status ? (
       <>
         <span className="filter-label">Active filters</span>
         {query && (
@@ -42,6 +42,17 @@ export function renderFilters(
             onClick={onClearSearch}
           >
             <span>Search: {query}</span>
+            <Icon name="close" />
+          </Button>
+        )}
+        {status && (
+          <Button
+            className="filter-chip"
+            data-focus-key="filter:status"
+            aria-label={`Remove Status: ${status} filter`}
+            onClick={onClearStatus}
+          >
+            <span>Status: {status}</span>
             <Icon name="close" />
           </Button>
         )}
