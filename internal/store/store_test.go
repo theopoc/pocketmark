@@ -183,6 +183,15 @@ func TestSearchExcerptBoundsAndOrdinaryLists(t *testing.T) {
 	}
 }
 
+func TestListRejectsUnknownStatus(t *testing.T) {
+	s := testStore(t)
+	for _, status := range []string{"queued", "READY", "ready ", "x' OR 1=1 --"} {
+		if _, err := s.List(context.Background(), Filter{Status: status}); err == nil {
+			t.Fatalf("status %q was accepted", status)
+		}
+	}
+}
+
 func TestFiltersAndPagination(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
@@ -190,6 +199,9 @@ func TestFiltersAndPagination(t *testing.T) {
 	inbox := createLink(t, s, Link{URL: "https://example.com/inbox", Tags: []string{"exact"}, Favorite: true})
 	filed := createLink(t, s, Link{URL: "https://example.com/filed", CollectionID: &collection, Tags: []string{"exact"}, Read: true})
 	other := createLink(t, s, Link{URL: "https://example.com/other", CollectionID: &collection, Tags: []string{"exactly"}, Favorite: true})
+	if _, err := s.db.ExecContext(ctx, "UPDATE links SET status=CASE id WHEN $1 THEN 'ready' WHEN $2 THEN 'failed' ELSE status END", filed, other); err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		name   string
 		filter Filter
@@ -202,6 +214,12 @@ func TestFiltersAndPagination(t *testing.T) {
 		{"unread", Filter{Unread: true}, []int64{other, inbox}},
 		{"combined", Filter{Tags: []string{"exact"}, Favorite: true, Unread: true}, []int64{inbox}},
 		{"missing", Filter{Collection: "999"}, []int64{}},
+		{"status pending", Filter{Status: "pending"}, []int64{inbox}},
+		{"status ready", Filter{Status: "ready"}, []int64{filed}},
+		{"status failed", Filter{Status: "failed"}, []int64{other}},
+		{"status processing", Filter{Status: "processing"}, []int64{}},
+		{"status combined", Filter{Status: "failed", Tags: []string{"exactly"}, Collection: strconv.FormatInt(collection, 10)}, []int64{other}},
+		{"status excluded by tag", Filter{Status: "failed", Tags: []string{"exact"}}, []int64{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			page, err := s.List(ctx, tc.filter)

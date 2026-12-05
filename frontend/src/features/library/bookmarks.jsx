@@ -90,12 +90,7 @@ export function BookmarkCard({ link, model }) {
       {host}
     </p>
   );
-  const statuses = {
-    pending: "Queued",
-    processing: "Saving…",
-    ready: "Captured",
-    failed: "Capture failed",
-  };
+  const statuses = workspace.captureStatuses;
   const url = safeURL(link.url);
   const expanded = expandedActions === link.id;
   return (

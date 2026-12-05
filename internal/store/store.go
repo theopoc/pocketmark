@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"pocketmark/internal/capture"
 	"pocketmark/internal/fault"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -61,8 +62,14 @@ type Filter struct {
 	Tags                    []string
 	Fuzzy                   bool
 	Favorite, Unread        bool
-	Page                    int
+	// Status keeps only links in one capture state; empty selects every state.
+	Status string
+	Page   int
 }
+
+// CaptureStatuses lists the capture states a link can be in.
+var CaptureStatuses = []string{"pending", "processing", "ready", "failed"}
+
 type Page struct {
 	Links    []Link `json:"links"`
 	Total    int    `json:"total"`
@@ -320,6 +327,12 @@ func (s *Store) List(ctx context.Context, f Filter) (Page, error) {
 	}
 	if f.Unread {
 		where += " AND NOT l.read"
+	}
+	if f.Status != "" {
+		if !slices.Contains(CaptureStatuses, f.Status) {
+			return p, fault.Invalid("status must be pending, processing, ready or failed")
+		}
+		where += " AND l.status=" + bind(f.Status)
 	}
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM links l"+where, args...).Scan(&p.Total); err != nil {
 		return p, err
