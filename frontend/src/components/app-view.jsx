@@ -370,6 +370,22 @@ export function AppView() {
                 {"\n        "}
                 <div className="library-view-controls">
                   {"\n          "}
+                  <select
+                    id="status-filter"
+                    aria-label="Filter by capture status"
+                    title="Filter by capture status"
+                    defaultValue=""
+                  >
+                    <option value="">{"All statuses"}</option>
+                    {Object.entries(workspace.captureStatuses).map(
+                      ([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                  {"\n          "}
                   <Button
                     id="refresh-button"
                     className="button subtle icon-only"

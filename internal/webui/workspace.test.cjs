@@ -54,6 +54,16 @@ test('tag filters round trip exact names together with the library destination',
   assert.deepEqual(new URLSearchParams(routeSearch(route)).getAll('tag'), route.activeTags);
 });
 
+test('capture status filter round trips with search, tags and collection', () => {
+  const route = readRoute('?filter=collection&collection=42&tag=go&status=failed&q=cache&page=2');
+  assert.equal(route.status, 'failed');
+  assert.deepEqual(readRoute(routeSearch(route)), route);
+  assert.equal(new URLSearchParams(routeSearch(route)).get('status'), 'failed');
+  for (const status of ['pending', 'processing', 'ready', 'failed']) assert.equal(readRoute(`?status=${status}`).status, status);
+  for (const status of ['', 'queued', 'READY', 'toString', '__proto__']) assert.equal(readRoute(`?status=${status}`).status, '');
+  assert.equal(routeSearch(readRoute('?status=bogus')), '');
+});
+
 test('untrusted URL state has safe defaults', () => {
   assert.equal(readRoute('?filter=collection&collection=-2').filter, 'all');
   assert.equal(readRoute('?filter=collection&collection=1000002').collection, 1000002);

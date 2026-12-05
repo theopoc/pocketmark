@@ -30,6 +30,9 @@ function readRoute(search) {
     Number.MAX_SAFE_INTEGER,
   );
   if (filter === "collection" && !collection) filter = "all";
+  const status = Object.hasOwn(captureStatuses, params.get("status"))
+    ? params.get("status")
+    : "";
   return {
     settingsSection: params.has("settings")
       ? settingsSections.has(params.get("settings"))
@@ -39,6 +42,7 @@ function readRoute(search) {
     filter,
     collection: filter === "collection" ? collection : null,
     activeTags: tagValues(params.getAll("tag")),
+    status,
     query: (params.get("q") || "").trim(),
     page: positive(params.get("page")),
     pageSize: pageSize(params.get("pageSize")),
@@ -60,6 +64,7 @@ function routeSearch(route) {
   if (route.filter === "collection" && route.collection)
     params.set("collection", route.collection);
   for (const tag of route.activeTags) params.append("tag", tag);
+  if (route.status) params.set("status", route.status);
   if (route.query) params.set("q", route.query);
   if (route.page > 1) params.set("page", route.page);
   // An omitted size means the viewer's preferred size (route.preferredPageSize).
@@ -195,6 +200,15 @@ function searchExcerpt(value) {
   }
   return parts;
 }
+// User-facing labels for the stored capture states. The API keeps the
+// `pending` value; "pending" means the job waits for the capture worker, while
+// `processing` means a page is being fetched now.
+const captureStatuses = Object.freeze({
+  pending: "Queued",
+  processing: "Saving…",
+  ready: "Captured",
+  failed: "Capture failed",
+});
 function captureFailure(message = "") {
   if (/401|403/.test(message))
     return "The site refused access; it may require a sign-in.";
@@ -337,6 +351,7 @@ const workspace = {
   tagValues,
   tagName: nameRules.tagName,
   searchExcerpt,
+  captureStatuses,
   captureFailure,
   bookmarkIssues,
   requestFailure,

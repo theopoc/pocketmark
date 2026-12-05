@@ -80,7 +80,7 @@ curl --fail-with-body -H "Authorization: Bearer $POCKETMARK_ACCESS_TOKEN" "$POCK
 curl --fail-with-body --get "$POCKETMARK_URL/api/links" \
   -H "Authorization: Bearer $POCKETMARK_ACCESS_TOKEN" \
   --data-urlencode 'q=concurrency go' --data-urlencode 'tag=go' --data-urlencode 'tag=reference' \
-  --data-urlencode 'favorite=1' --data-urlencode 'unread=1' --data-urlencode 'page=1'
+  --data-urlencode 'favorite=1' --data-urlencode 'unread=1' --data-urlencode 'status=failed' --data-urlencode 'page=1'
 ```
 
 Query parameters combine with AND:
@@ -92,6 +92,7 @@ Query parameters combine with AND:
 | `tag` | Exact tag name after lowercasing and trimming its edges. Repeat `tag` to require every selected tag. Interior spaces are preserved. Empty values are ignored. |
 | `favorite=1` | Favorites only. |
 | `unread=1` | Unread only. |
+| `status` | One capture state: `pending`, `processing`, `ready` or `failed`. Omit for every state; other values return 400 unless `url` is set. |
 | `page` | One-based page; omitted or nonpositive values become 1. |
 | `pageSize` | Bookmarks per page, 1–200; default 40. Other values return 400. |
 

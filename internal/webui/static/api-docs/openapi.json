@@ -1205,6 +1205,21 @@
             }
           },
           {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Selects bookmarks in one capture state. Omit for every state; other values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "processing",
+                "ready",
+                "failed"
+              ]
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,

@@ -48,6 +48,7 @@ export function createApplication() {
     timer: null,
     signedIn: false,
     sort: "newest",
+    status: "",
     editingCollection: null,
   };
   let toastTimer,
@@ -176,6 +177,7 @@ export function createApplication() {
       filter: restored.filter,
       collection: restored.collection,
       activeTags: restored.activeTags,
+      status: restored.status,
       query: restored.query,
       page: restored.page,
       pageSize: restored.pageSize || preferredPageSize,
@@ -186,6 +188,7 @@ export function createApplication() {
     $("search").value = state.query;
     $("tags-search").value = restored.tagsQuery;
     syncSortMenu();
+    syncStatusFilter();
     closeSortMenu();
     $("tags-view").hidden = !showingTags;
     $("library-view").hidden = showingTags;
@@ -1067,8 +1070,13 @@ export function createApplication() {
         (root.querySelector("button") || $("page-title")).focus();
       },
       onRemoveTag: toggleTagFilter,
+      status: state.status && workspace.captureStatuses[state.status],
+      onClearStatus: () => {
+        setStatusFilter("");
+        $("status-filter-trigger").focus();
+      },
     });
-    root.hidden = !state.query && !state.activeTags.length;
+    root.hidden = !state.query && !state.activeTags.length && !state.status;
   }
 
   function focusedKey(root) {
@@ -1526,7 +1534,10 @@ export function createApplication() {
     $("empty-state").hidden =
       libraryUnavailable || libraryLoading || state.links.length > 0;
     const filtered =
-      !!state.query || state.filter !== "all" || state.activeTags.length > 0;
+      !!state.query ||
+      state.filter !== "all" ||
+      state.activeTags.length > 0 ||
+      !!state.status;
     $("empty-title").textContent = filtered
       ? "No bookmarks found"
       : "Your library starts here";
@@ -1535,41 +1546,50 @@ export function createApplication() {
       : "Save your first bookmark, or bring your existing bookmarks with you.";
     const emptyView =
       !state.query &&
-      (state.activeTags.length
+      (state.status
         ? [
-            state.activeTags.length === 1
-              ? "No bookmarks with this tag"
-              : "No bookmarks match all selected tags",
-            "Remove a tag filter to broaden your results.",
+            `No bookmarks with status “${workspace.captureStatuses[state.status]}”`,
+            state.activeTags.length
+              ? "Choose another capture status or remove a tag filter to broaden your results."
+              : "Choose another capture status to broaden your results.",
             false,
-            "tag",
+            { failed: "warning", ready: "check" }[state.status] || "clock",
           ]
-        : {
-            collection: [
-              "This collection is empty",
-              "Add a bookmark to start this collection.",
-              true,
-              "folder",
-            ],
-            inbox: [
-              "Your inbox is empty",
-              "Save a bookmark without a collection to keep it here until you’re ready to organize it.",
-              true,
-              "inbox",
-            ],
-            favorite: [
-              "No favorites yet",
-              "Select the star on any bookmark to keep your go-to pages close at hand.",
+        : state.activeTags.length
+          ? [
+              state.activeTags.length === 1
+                ? "No bookmarks with this tag"
+                : "No bookmarks match all selected tags",
+              "Remove a tag filter to broaden your results.",
               false,
-              "star",
-            ],
-            unread: [
-              "Nothing left to read",
-              "You’re all caught up. Mark a bookmark as unread to save it for later.",
-              false,
-              "clock",
-            ],
-          }[state.filter]);
+              "tag",
+            ]
+          : {
+              collection: [
+                "This collection is empty",
+                "Add a bookmark to start this collection.",
+                true,
+                "folder",
+              ],
+              inbox: [
+                "Your inbox is empty",
+                "Save a bookmark without a collection to keep it here until you’re ready to organize it.",
+                true,
+                "inbox",
+              ],
+              favorite: [
+                "No favorites yet",
+                "Select the star on any bookmark to keep your go-to pages close at hand.",
+                false,
+                "star",
+              ],
+              unread: [
+                "Nothing left to read",
+                "You’re all caught up. Mark a bookmark as unread to save it for later.",
+                false,
+                "clock",
+              ],
+            }[state.filter]);
     $("empty-art").replaceChildren(
       icon(state.query ? "search" : emptyView?.[3] || "bookmark"),
     );
@@ -1639,6 +1659,7 @@ export function createApplication() {
     if (state.query) params.set("fuzzy", "1");
     if (state.query) params.set("q", state.query);
     for (const tag of state.activeTags) params.append("tag", tag);
+    if (state.status) params.set("status", state.status);
     if (state.filter === "favorite") params.set("favorite", "1");
     if (state.filter === "unread") params.set("unread", "1");
     if (state.filter === "inbox") params.set("collection", "0");
@@ -2159,6 +2180,8 @@ export function createApplication() {
     lifecycle.cancelTimeout(searchTimer);
     state.query = "";
     $("search").value = "";
+    state.status = "";
+    syncStatusFilter();
     selectFilter("all");
     $("search").focus();
   }
@@ -2529,6 +2552,25 @@ export function createApplication() {
     $("collection-dialog").showModal();
     $("collection-name").focus();
   }
+
+  function syncStatusFilter() {
+    $("status-filter").value = state.status;
+    PocketmarkSelect.sync($("status-filter"));
+  }
+  function setStatusFilter(status) {
+    if (state.status === status) return;
+    lifecycle.cancelTimeout(searchTimer);
+    state.query = $("search").value.trim();
+    state.status = status;
+    state.page = 1;
+    syncStatusFilter();
+    bulk.clear();
+    commitRoute();
+    refresh();
+  }
+  lifecycle.listen($("status-filter"), "change", (event) =>
+    setStatusFilter(event.target.value),
+  );
 
   const sortOptions = [...$("sort-menu").querySelectorAll("[data-sort]")];
   function syncSortMenu() {
