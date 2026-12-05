@@ -391,3 +391,52 @@ INSERT INTO ai_tag_credentials(id,envelope) VALUES(1,'\x01020304');`)
 		s.Close()
 	}
 }
+
+func TestAITagPromptUpgradeKeepsSettingsAcrossRestart(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	uri := pgtest.URL(t, dir)
+	db, err := sql.Open("pgx", uri)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A schema 8 database with Claude selected and tagging enabled.
+	_, err = db.Exec(initialSchema + challengeSchema + sessionAddressSchema + backupSchema + aiTagSchema + readerArchiveSchema + aiProviderSchema + captureQueueSchema + `
+CREATE TABLE pocketmark_migrations(version integer PRIMARY KEY);
+INSERT INTO pocketmark_migrations VALUES (1),(2),(3),(4),(5),(6),(7),(8);
+INSERT INTO ai_tag_settings(id,enabled,model,provider) VALUES(1,true,'legacy-model','claude');`)
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		s, err := Open(uri, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		status, err := s.AITagStatus(ctx)
+		if err != nil || status.Provider != "claude" || status.Model != "legacy-model" || !status.Enabled {
+			t.Fatalf("legacy settings after upgrade: %+v %v", status, err)
+		}
+		want := ""
+		if i == 1 {
+			want = "Prefer broad topics."
+		}
+		if status.Prompt != want {
+			t.Fatalf("prompt after restart %d: %q", i, status.Prompt)
+		}
+		if i == 0 {
+			if err = s.SetAITagPrompt(ctx, "Prefer broad topics."); err != nil {
+				t.Fatal(err)
+			}
+			if err = s.SetAITagPrompt(ctx, strings.Repeat("x", MaxAITagPrompt+1)); err == nil {
+				t.Fatal("over-long prompt accepted")
+			}
+			// The database enforces the bound for older or foreign writers too.
+			if _, err = s.db.ExecContext(ctx, `UPDATE ai_tag_settings SET prompt=repeat('x',4001)`); err == nil {
+				t.Fatal("database accepted an over-long prompt")
+			}
+		}
+		s.Close()
+	}
+}

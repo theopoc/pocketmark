@@ -51,3 +51,16 @@
     font-size: 16px;
   }
 }
+.ai-settings .ai-prompt textarea {
+  width: 100%;
+  min-height: 9rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+.ai-settings .ai-prompt .form-error {
+  margin: 0;
+  font-size: inherit;
+}
+#settings-page .ai-prompt textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}

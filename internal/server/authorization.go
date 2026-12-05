@@ -26,6 +26,7 @@ var apiAccess = map[string]routeAccess{
 	"POST /api/ai-tagging/provider":                     {owner: true, confirm: true},
 	"POST /api/ai-tagging/models":                       {owner: true},
 	"POST /api/ai-tagging/model":                        {owner: true, confirm: true},
+	"POST /api/ai-tagging/prompt":                       {owner: true, confirm: true},
 	"POST /api/ai-tagging/test":                         {owner: true},
 	"POST /api/ai-tagging/enable":                       {owner: true, confirm: true},
 	"POST /api/ai-tagging/pause":                        {owner: true},
