@@ -132,7 +132,7 @@ func TestClaudeClassify(t *testing.T) {
 		if body.Model != "claude-haiku-5-5" || body.OutputConfig.Effort != "low" || body.OutputConfig.Format.Type != "json_schema" || body.OutputConfig.Format.Schema["type"] != "object" {
 			t.Errorf("unexpected settings: %+v", body)
 		}
-		if body.Temperature != nil || body.Thinking != nil || body.Stream != nil || body.System != taggingInstructions || body.MaxTokens < 1024 {
+		if body.Temperature != nil || body.Thinking != nil || body.Stream != nil || body.System != Instructions("Prefer broad topics.") || body.MaxTokens < 1024 {
 			t.Errorf("unexpected parameters: %+v", body)
 		}
 		if len(body.Messages) != 1 || body.Messages[0].Role != "user" || strings.Contains(body.Messages[0].Content, "private-value") || !strings.Contains(body.Messages[0].Content, `"tags":["machine learning"]`) {
@@ -145,19 +145,19 @@ func TestClaudeClassify(t *testing.T) {
 	}
 	sent := 0
 	article := Article{Title: "A tutorial", Domain: "example.invalid", Description: "https://example.invalid/guide?key=private-value and some words"}
-	tags, err := c.Classify(t.Context(), "claude-haiku-5-5", article, []string{"machine learning"}, func(context.Context) error { sent++; return nil })
+	tags, err := c.Classify(t.Context(), "claude-haiku-5-5", "Prefer broad topics.", article, []string{"machine learning"}, func(context.Context) error { sent++; return nil })
 	if err != nil || !slices.Equal(tags, []string{"machine learning"}) || sent != 1 {
 		t.Fatalf("tags %v after %d guarded sends: %v", tags, sent, err)
 	}
 	// Nothing public to classify never reaches the provider.
-	if tags, err = c.Classify(t.Context(), "claude-haiku-5-5", Article{Domain: "example.invalid"}, nil, nil); err != nil || len(tags) != 0 {
+	if tags, err = c.Classify(t.Context(), "claude-haiku-5-5", "", Article{Domain: "example.invalid"}, nil, nil); err != nil || len(tags) != 0 {
 		t.Fatalf("empty article: %v %v", tags, err)
 	}
-	if _, err = c.Classify(t.Context(), "claude-haiku-5-5", Article{Title: "x", Domain: "a/b"}, nil, nil); !errors.Is(err, ErrArticleInput) {
+	if _, err = c.Classify(t.Context(), "claude-haiku-5-5", "", Article{Title: "x", Domain: "a/b"}, nil, nil); !errors.Is(err, ErrArticleInput) {
 		t.Fatalf("domain path accepted: %v", err)
 	}
 	stale := errors.New("stale")
-	if _, err = c.Classify(t.Context(), "claude-haiku-5-5", article, nil, func(context.Context) error { return stale }); !errors.Is(err, stale) {
+	if _, err = c.Classify(t.Context(), "claude-haiku-5-5", "", article, nil, func(context.Context) error { return stale }); !errors.Is(err, stale) {
 		t.Fatalf("guard ignored: %v", err)
 	}
 }
@@ -200,7 +200,7 @@ func TestClaudeClassifyFailures(t *testing.T) {
 			if _, err := c.Connect(t.Context(), testKey); err != nil {
 				t.Fatal(err)
 			}
-			_, err := c.Classify(t.Context(), "claude-haiku-5-5", Article{Title: "Stars", Domain: "example.invalid"}, nil, nil)
+			_, err := c.Classify(t.Context(), "claude-haiku-5-5", "", Article{Title: "Stars", Domain: "example.invalid"}, nil, nil)
 			if !tt.check(err) {
 				t.Fatalf("unexpected error: %v", err)
 			}

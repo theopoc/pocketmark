@@ -98,3 +98,31 @@ test("capture badges name the waiting and active states explicitly", () => {
   assert.doesNotMatch(pending, /queued/i);
   assert.ok(render({ status: "processing" }).includes("Saving…"));
 });
+
+test("capture status pairs every state with a label, tooltip and themed class", () => {
+  const cases = [
+    ["pending", "Waiting to capture", true],
+    ["processing", "Saving…", true],
+    ["ready", "Captured", false],
+    ["failed", "Capture failed", false],
+    [undefined, "Not captured", false],
+    ["unknown", "Not captured", false],
+  ];
+  for (const [status, label, busy] of cases) {
+    const html = render({ status });
+    const kind = ["pending", "processing", "ready", "failed"].includes(status)
+      ? status
+      : "saved";
+    const badge = html.match(
+      new RegExp(
+        `<span class="card-state ${kind}" title="([^"]+)"[^>]*>(.*?)</span>`,
+      ),
+    );
+    assert.ok(badge, `badge for ${status}`);
+    assert.ok(badge[1].length > 0);
+    assert.ok(badge[2].endsWith(label), `label for ${status}`);
+    assert.equal(badge[2].includes("status-spinner"), busy);
+    assert.equal(badge[2].includes("status-still"), busy);
+    assert.ok(!badge[2].includes("capture-indicator"));
+  }
+});

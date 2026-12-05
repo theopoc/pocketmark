@@ -5891,6 +5891,80 @@
         }
       }
     },
+    "/api/ai-tagging/prompt": {
+      "post": {
+        "operationId": "post_ai_tagging_prompt",
+        "tags": [
+          "AI tagging"
+        ],
+        "summary": "Save the tagging prompt, or reset it to the default",
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "200": {
+            "description": "Save the tagging prompt, or reset it to the default",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Connection, model, scan, or setting is not ready for this action."
+          },
+          "400": {
+            "description": "Invalid JSON, a prompt over promptMaxLength characters, or invalid characters."
+          }
+        },
+        "x-owner-only": true,
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-reauthentication-required": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "prompt"
+                ],
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Replaces the built-in tagging guidance. Whitespace is trimmed; an empty prompt, or one equal to defaultPrompt, restores the default. The output-format rules the server parses are not editable. A change discards the result of any classification in progress; that bookmark is classified again with the new prompt."
+      }
+    },
     "/api/ai-tagging/test": {
       "post": {
         "operationId": "post_ai_tagging_test",
@@ -7529,6 +7603,19 @@
           },
           "model": {
             "type": "string"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "Owner tagging guidance. Empty means defaultPrompt is used. Output-format rules are fixed and always appended."
+          },
+          "defaultPrompt": {
+            "type": "string",
+            "description": "Built-in tagging guidance."
+          },
+          "promptMaxLength": {
+            "type": "integer",
+            "description": "Maximum prompt length in characters."
           },
           "hasTags": {
             "type": "boolean",

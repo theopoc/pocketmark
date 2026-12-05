@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"pocketmark/internal/capture"
 	"pocketmark/internal/fault"
@@ -24,6 +25,7 @@ type AITagStatus struct {
 	Enabled       bool       `json:"enabled"`
 	Model         string     `json:"model"`
 	Provider      string     `json:"provider"`
+	Prompt        string     `json:"prompt"`
 	HasTags       bool       `json:"hasTags"`
 	Eligible      int        `json:"eligible"`
 	Remaining     int        `json:"remaining"`
@@ -37,11 +39,11 @@ type AITagStatus struct {
 func (s *Store) AITagStatus(ctx context.Context) (AITagStatus, error) {
 	var status AITagStatus
 	var total int
-	err := s.db.QueryRowContext(ctx, `SELECT enabled,model,provider,blocked,resume_at,scan_total,
+	err := s.db.QueryRowContext(ctx, `SELECT enabled,model,provider,prompt,blocked,resume_at,scan_total,
 	(SELECT count(*) FROM links WHERE tags='[]' AND url NOT LIKE 'pocketmark-file:%'),
 	EXISTS(SELECT FROM links WHERE tags<>'[]'), q.remaining,q.manual
 	FROM ai_tag_settings CROSS JOIN (SELECT count(*) AS remaining,count(*) FILTER(WHERE manual) AS manual FROM ai_tag_jobs) q
-	WHERE id=1`).Scan(&status.Enabled, &status.Model, &status.Provider, &status.Blocked, &status.ResumeAt, &total,
+	WHERE id=1`).Scan(&status.Enabled, &status.Model, &status.Provider, &status.Prompt, &status.Blocked, &status.ResumeAt, &total,
 		&status.Eligible, &status.HasTags, &status.Remaining, &status.ScanRemaining)
 	if err != nil {
 		return status, err
@@ -61,18 +63,23 @@ func (s *Store) AITagStatus(ctx context.Context) (AITagStatus, error) {
 }
 
 // A settings change invalidates in-flight requests without losing their queue entries.
-func (s *Store) changeAITagSettings(ctx context.Context, model, provider *string, enabled *bool) error {
+func (s *Store) changeAITagSettings(ctx context.Context, model, provider, prompt *string, enabled *bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	var currentModel, currentProvider string
+	var currentModel, currentProvider, currentPrompt string
 	var currentEnabled bool
-	if err = tx.QueryRowContext(ctx, `SELECT model,provider,enabled FROM ai_tag_settings WHERE id=1 FOR UPDATE`).Scan(&currentModel, &currentProvider, &currentEnabled); err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT model,provider,prompt,enabled FROM ai_tag_settings WHERE id=1 FOR UPDATE`).Scan(&currentModel, &currentProvider, &currentPrompt, &currentEnabled); err != nil {
 		return err
 	}
 	switch {
+	case prompt != nil:
+		if *prompt == currentPrompt {
+			return nil
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE ai_tag_settings SET prompt=$1 WHERE id=1`, *prompt)
 	case provider != nil:
 		if *provider == currentProvider {
 			return nil
@@ -106,7 +113,7 @@ func (s *Store) SetAITagModel(ctx context.Context, model string) error {
 	if len(model) > 256 || strings.TrimSpace(model) != model {
 		return fault.Invalid("invalid model")
 	}
-	return s.changeAITagSettings(ctx, &model, nil, nil)
+	return s.changeAITagSettings(ctx, &model, nil, nil, nil)
 }
 
 // SetAITagProvider switches between "chatgpt" and "claude". A change clears the
@@ -115,11 +122,27 @@ func (s *Store) SetAITagProvider(ctx context.Context, provider string) error {
 	if provider != "chatgpt" && provider != "claude" {
 		return fault.Invalid("invalid provider")
 	}
-	return s.changeAITagSettings(ctx, nil, &provider, nil)
+	return s.changeAITagSettings(ctx, nil, &provider, nil, nil)
+}
+
+// MaxAITagPrompt bounds the owner's tagging guidance, in characters.
+const MaxAITagPrompt = 4000
+
+// SetAITagPrompt saves the owner's tagging guidance. An empty prompt restores
+// the built-in guidance. A change releases in-flight requests so the next
+// request uses the new guidance.
+func (s *Store) SetAITagPrompt(ctx context.Context, prompt string) error {
+	if !utf8.ValidString(prompt) || strings.ContainsRune(prompt, 0) {
+		return fault.Invalid("the tagging prompt contains invalid characters")
+	}
+	if utf8.RuneCountInString(prompt) > MaxAITagPrompt {
+		return fault.Invalid("the tagging prompt is too long")
+	}
+	return s.changeAITagSettings(ctx, nil, nil, &prompt, nil)
 }
 
 func (s *Store) SetAITagEnabled(ctx context.Context, enabled bool) error {
-	return s.changeAITagSettings(ctx, nil, nil, &enabled)
+	return s.changeAITagSettings(ctx, nil, nil, nil, &enabled)
 }
 
 func (s *Store) ResumeAITagging(ctx context.Context) error {
@@ -172,12 +195,14 @@ func (s *Store) StartAITagScan(ctx context.Context) error {
 type AITagJob struct {
 	ID                                                   int64
 	Model, Provider, Domain, Title, Description, Excerpt string
-	Tags                                                 []string
-	MoreTags                                             bool
-	firstPageTags                                        []string
-	afterTag                                             string
-	lease                                                string
-	revision, inputRevision                              int64
+	// Prompt is the owner's tagging guidance; empty means the built-in one.
+	Prompt                  string
+	Tags                    []string
+	MoreTags                bool
+	firstPageTags           []string
+	afterTag                string
+	lease                   string
+	revision, inputRevision int64
 }
 
 const aiTagPageSize = 256
@@ -227,9 +252,9 @@ func (s *Store) nextAITagJob(ctx context.Context, captureEnabled bool, reserved 
 	}
 	defer tx.Rollback()
 	var blocked string
-	err = tx.QueryRowContext(ctx, `SELECT model,provider,blocked FROM ai_tag_settings
+	err = tx.QueryRowContext(ctx, `SELECT model,provider,prompt,blocked FROM ai_tag_settings
 	WHERE id=1 AND enabled AND (blocked='' OR resume_at<=now()) AND EXISTS(SELECT FROM ai_tag_jobs)
-	FOR UPDATE`).Scan(&j.Model, &j.Provider, &blocked)
+	FOR UPDATE`).Scan(&j.Model, &j.Provider, &j.Prompt, &blocked)
 	if err != nil {
 		return j, err
 	}

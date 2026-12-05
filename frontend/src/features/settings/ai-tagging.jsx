@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Picker } from "../../components/ui/picker";
+import { Textarea } from "../../components/ui/textarea";
 import { renderRegion } from "../../lib/render";
 import "./ai-tagging.css";
 
@@ -39,6 +40,89 @@ function SettingRow({ title, description, children }) {
       </div>
       {children && <div className="account-row-actions">{children}</div>}
     </div>
+  );
+}
+
+// The server counts characters (code points), not UTF-16 units.
+export function promptState(draft, saved, defaultPrompt, max) {
+  const text = draft.trim();
+  const length = [...text].length;
+  const effective = saved || defaultPrompt;
+  return {
+    length,
+    tooLong: length > max,
+    dirty: text !== effective.trim(),
+    custom: Boolean(saved),
+  };
+}
+
+export function TaggingPrompt({
+  prompt,
+  defaultPrompt,
+  max,
+  disabled,
+  busy,
+  onSave,
+}) {
+  const [draft, setDraft] = useState(prompt || defaultPrompt);
+  const state = promptState(draft, prompt, defaultPrompt, max);
+  const isDefault = draft.trim() === defaultPrompt.trim();
+  return (
+    <form
+      className="ai-connect ai-prompt"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(isDefault ? "" : draft.trim());
+      }}
+    >
+      <label htmlFor="ai-prompt">Instructions for the model</label>
+      <Textarea
+        id="ai-prompt"
+        rows={7}
+        spellCheck
+        aria-describedby="ai-prompt-hint ai-prompt-count ai-prompt-error"
+        aria-invalid={state.tooLong || !draft.trim() || undefined}
+        placeholder={defaultPrompt}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      <p id="ai-prompt-hint">
+        Pocketmark adds its own rules for the answer format, the tag limit and
+        untrusted bookmark text. Tags are always created in English.
+      </p>
+      <p id="ai-prompt-count">
+        {state.length} of {max} characters
+      </p>
+      <p id="ai-prompt-error" role="alert" className="form-error">
+        {state.tooLong
+          ? "Shorten the prompt to save it."
+          : !draft.trim()
+            ? "Enter instructions or reset to default."
+            : ""}
+      </p>
+      <div className="account-row-actions">
+        <Button
+          type="submit"
+          variant="default"
+          disabled={disabled || !state.dirty || state.tooLong || !draft.trim()}
+        >
+          {busy === "prompt" ? "Saving…" : "Save prompt"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled || (!state.custom && isDefault)}
+          onClick={() => {
+            setDraft(defaultPrompt);
+            if (state.custom) onSave("");
+            // The button becomes disabled; keep keyboard focus in the form.
+            else document.getElementById("ai-prompt")?.focus();
+          }}
+        >
+          Reset to default
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -169,6 +253,11 @@ function AITagging({ api }) {
         return;
       }
       if (name === "model") setNotice("Model saved.");
+      if (name === "prompt") {
+        setNotice(body.prompt ? "Prompt saved." : "Default prompt restored.");
+        // The disabled buttons would otherwise drop focus to the page.
+        setRefocus(["ai-prompt"]);
+      }
       await refresh(signal);
       if (
         ["finish", "connect-claude", "provider"].includes(name) &&
@@ -498,6 +587,23 @@ function AITagging({ api }) {
               )}
             </>
           )}
+          <SettingRow
+            title="Tagging prompt"
+            description={
+              data.prompt
+                ? "Your instructions guide how the model chooses tags."
+                : "The default instructions guide how the model chooses tags. Edit them to suit your library."
+            }
+          />
+          <TaggingPrompt
+            key={data.prompt}
+            prompt={data.prompt || ""}
+            defaultPrompt={data.defaultPrompt || ""}
+            max={data.promptMaxLength || 4000}
+            disabled={disabled}
+            busy={busy}
+            onSave={(prompt) => action("prompt", { prompt })}
+          />
           <SettingRow
             title="Automatic tagging"
             description="For new untagged links, Pocketmark sends existing tag names, the domain, title, description and a short excerpt from the public page when available."
