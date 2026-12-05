@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.1.0](https://github.com/theopoc/pocketmark/compare/v3.0.0...v3.1.0) (2026-12-05)
+
+
+### Features
+
+* **ai-tagging:** let the owner customize the tagging prompt ([#264](https://github.com/theopoc/pocketmark/issues/264)) ([e7a3629](https://github.com/theopoc/pocketmark/commit/e7a3629082206ed98a09a41733bb9ecf866c864d))
+* **library:** choose how many bookmarks to show per page ([#262](https://github.com/theopoc/pocketmark/issues/262)) ([0b3e698](https://github.com/theopoc/pocketmark/commit/0b3e698b2ef1b8121938a591b1ed952046bd2209))
+* **library:** filter bookmarks by capture status ([#263](https://github.com/theopoc/pocketmark/issues/263)) ([044c69c](https://github.com/theopoc/pocketmark/commit/044c69ceb5424a5854bddcd0b4bb207c24d424d4))
+* **ui:** show capture status with spinner and status tokens ([#260](https://github.com/theopoc/pocketmark/issues/260)) ([0c0723b](https://github.com/theopoc/pocketmark/commit/0c0723b8baceb6257edc8e0aaaedce9e8a465550))
+
+
+### Bug Fixes
+
+* **ui:** label pending captures "Waiting to capture" ([#261](https://github.com/theopoc/pocketmark/issues/261)) ([1a3dd6e](https://github.com/theopoc/pocketmark/commit/1a3dd6e26ad209b49a563c6db7318d04346c7791))
+
 ## [3.0.0](https://github.com/theopoc/pocketmark/compare/v2.1.2...v3.0.0) (2026-12-02)
 
 
