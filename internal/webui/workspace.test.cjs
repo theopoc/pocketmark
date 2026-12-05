@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { saveBookmark, readRoute, routeSearch, createDrafts, readerSnapshot, tagValues, searchExcerpt, captureFailure, bookmarkIssues, requestFailure } = require('../../frontend/src/features/workspace.js').default;
+const { saveBookmark, readRoute, routeSearch, invalidPageSize, createDrafts, readerSnapshot, tagValues, searchExcerpt, captureFailure, bookmarkIssues, requestFailure } = require('../../frontend/src/features/workspace.js').default;
 
 test('search excerpts preserve untrusted HTML as literal text and truncated matches', () => {
   assert.deepEqual(searchExcerpt('<img src=x> before \x1ecafé\x1f after'), [
@@ -36,6 +36,12 @@ test('page size survives the URL and rejects sizes the picker does not offer', (
   assert.equal(explicit.pageSize, 40);
   assert.equal(routeSearch({ ...explicit, preferredPageSize: 100 }), '?pageSize=40');
   assert.equal(routeSearch({ ...readRoute(''), pageSize: 100, preferredPageSize: 100 }), '');
+  // An unsupported size is flagged and rewritten to the size in use, keeping the other filters.
+  for (const raw of ['', '7', 'abc']) assert.equal(invalidPageSize(`?status=pending&pageSize=${raw}`), true);
+  for (const search of ['', '?status=pending', '?pageSize=20']) assert.equal(invalidPageSize(search), false);
+  const invalid = readRoute('?status=pending&pageSize=7');
+  assert.equal(routeSearch({ ...invalid, pageSize: invalid.pageSize || 40, preferredPageSize: 40 }), '?status=pending');
+  assert.equal(routeSearch({ ...invalid, pageSize: invalid.pageSize || 100, preferredPageSize: 100 }), '?status=pending');
 });
 
 test('tags directory retains its query and the library context it returns to', () => {

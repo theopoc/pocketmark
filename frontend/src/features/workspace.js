@@ -13,6 +13,11 @@ const pageSizes = [20, 40, 100, 200];
 const defaultPageSize = 40;
 const pageSize = (value) =>
   pageSizes.find((size) => String(size) === String(value)) || 0;
+// True when the URL names a page size the picker does not offer, so the address can be rewritten.
+const invalidPageSize = (search) => {
+  const params = new URLSearchParams(search);
+  return params.has("pageSize") && !pageSize(params.get("pageSize"));
+};
 const settingsSections = new Set([
   "overview",
   ...settingsEntries.map(({ id }) => id),
@@ -346,6 +351,7 @@ const workspace = {
   pageSizes,
   defaultPageSize,
   pageSize,
+  invalidPageSize,
   createDrafts,
   readerSnapshot,
   tagValues,

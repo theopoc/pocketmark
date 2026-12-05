@@ -187,6 +187,13 @@ export function createApplication() {
     tagsPage = restored.tagsPage;
     $("search").value = state.query;
     $("tags-search").value = restored.tagsQuery;
+    // Replace an unsupported page size in the address with the size actually shown.
+    if (workspace.invalidPageSize(location.search))
+      history.replaceState(
+        { ...history.state },
+        "",
+        location.pathname + workspace.routeSearch(route()),
+      );
     syncSortMenu();
     syncStatusFilter();
     closeSortMenu();
