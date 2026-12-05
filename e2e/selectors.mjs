@@ -50,6 +50,12 @@ try {
     const rect = await panel.boundingBox();
     assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1 && rect.y >= 0 && rect.y + rect.height <= 721, `menu outside viewport: ${JSON.stringify(rect)}`);
     if (width < 600) assert.ok((await trigger.boundingBox()).height >= 44, 'phone target height');
+    const pagerHeights = await page.evaluate(() => {
+      const nav = document.getElementById('pagination'); const hidden = nav.hidden; nav.hidden = false;
+      const heights = ['previous-page', 'next-page'].map(id => document.getElementById(id).getBoundingClientRect().height);
+      nav.hidden = hidden; return heights;
+    });
+    for (const height of pagerHeights) assert.ok(width <= 600 ? height >= 44 : height >= 36, `pagination button height ${height} at ${width}px`);
     await trigger.press('ArrowDown');
     assert.equal(await trigger.getAttribute('aria-activedescendant'), 'bookmark-collection-option-1');
     await trigger.press('Enter');
@@ -92,5 +98,17 @@ try {
     }
     await page.close();
   }
+  const tablet = await browser.newContext({ viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true });
+  const touchPage = await tablet.newPage();
+  await touchPage.setContent(html);
+  await touchPage.addStyleTag({ path: new URL('style.css', root).pathname });
+  const touchHeights = await touchPage.evaluate(() => {
+    document.getElementById('app-view').hidden = false;
+    document.getElementById('pagination').hidden = false;
+    return { coarse: matchMedia('(pointer: coarse)').matches, heights: ['previous-page', 'next-page'].map(id => document.getElementById(id).getBoundingClientRect().height) };
+  });
+  assert.ok(touchHeights.coarse, 'tablet context emulates a coarse pointer');
+  for (const height of touchHeights.heights) assert.ok(height >= 44, `pagination button height ${height} on a 1024px touch screen`);
+  await tablet.close();
   console.log('Selector keyboard, synchronization and viewport checks passed in both themes.');
 } finally { await browser.close(); }

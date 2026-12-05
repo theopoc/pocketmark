@@ -361,6 +361,7 @@ input[type=checkbox] { width: 15px; height: 15px; padding: 0; flex-shrink: 0; ac
 .page-size { display: inline-flex; align-items: center; gap: 8px; }
 .page-size .app-select-trigger { gap: 8px; font-variant-numeric: tabular-nums; }
 @media (min-width: 601px) and (hover: hover) and (pointer: fine) { .page-size .app-select-trigger { min-height: 36px; padding: 6px 10px; font-size: 12px; font-weight: 550; } }
+@media (max-width: 600px), (hover: none), (pointer: coarse) { .pagination .button { min-height: 44px; } }
 .main-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #5f6b7d; font-size: 11px; margin: 24px 0 0; padding: 18px 0 24px; border-top: 1px solid var(--line); }
 .main-footer kbd { height: 18px; min-width: 17px; font-size: 11px; margin-right: 3px; }
 .shortcut-divider { margin-inline: 8px; }
