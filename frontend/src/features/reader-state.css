@@ -1,5 +1,6 @@
 #reader-state {
   --state-ink: var(--muted);
+  --state-soft: color-mix(in srgb, var(--state-ink) 11%, var(--paper));
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -11,13 +12,12 @@
   background: var(--surface);
 }
 #reader-state[data-kind="failed"] {
-  --state-ink: var(--danger);
+  --state-ink: var(--status-failed);
+  --state-soft: var(--status-failed-soft);
 }
 #reader-state[data-kind="pending"] {
-  --state-ink: #8a5300;
-}
-[data-theme="dark"] #reader-state[data-kind="pending"] {
-  --state-ink: #f5c76b;
+  --state-ink: var(--status-pending);
+  --state-soft: var(--status-pending-soft);
 }
 #reader-state .reader-state-symbol {
   display: grid;
@@ -26,7 +26,7 @@
   height: 40px;
   border-radius: 10px;
   color: var(--state-ink);
-  background: color-mix(in srgb, var(--state-ink) 11%, var(--paper));
+  background: var(--state-soft);
 }
 #reader-state .reader-state-symbol .icon {
   display: none;
@@ -38,6 +38,17 @@
 #reader-state[data-kind="loading"] .state-pending,
 #reader-state[data-kind="empty"] .state-empty {
   display: block;
+}
+/* The ID-scoped state rules above outrank the global spinner swap in style.css. */
+@media (prefers-reduced-motion: no-preference) {
+  #reader-state .reader-state-symbol .status-still {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #reader-state .reader-state-symbol .status-spinner {
+    display: none;
+  }
 }
 #reader-state .reader-state-message {
   overflow-wrap: anywhere;

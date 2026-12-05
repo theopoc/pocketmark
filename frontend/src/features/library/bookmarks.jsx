@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Icon } from "../../components/icon";
 import { renderRegion } from "../../lib/render";
+import { CaptureStatus } from "./capture-status";
 
 // The tested workspace rules also serve the standalone browser adapters.
 import workspace from "../workspace.js";
@@ -177,24 +178,10 @@ export function BookmarkCard({ link, model }) {
         </div>
       </div>
       <div className="card-footer">
-        <span
-          className={`card-state ${statuses[link.status] ? link.status : "saved"}`}
-        >
-          {link.status === "processing" || !statuses[link.status] ? (
-            <span className="capture-indicator" aria-hidden="true" />
-          ) : (
-            <Icon
-              name={
-                link.status === "ready"
-                  ? "check"
-                  : link.status === "failed"
-                    ? "warning"
-                    : "clock"
-              }
-            />
-          )}
-          {statuses[link.status] || "Not captured"}
-        </span>
+        <CaptureStatus
+          status={link.status}
+          label={statuses[link.status] || "Not captured"}
+        />
         <div className="card-actions">
           <Button
             type="button"
