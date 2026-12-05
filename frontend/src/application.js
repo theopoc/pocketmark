@@ -67,6 +67,14 @@ export function createApplication() {
     safeURL,
     domain,
   } = workspace;
+  let preferredPageSize = workspace.defaultPageSize;
+  try {
+    preferredPageSize =
+      workspace.pageSize(localStorage.getItem("pocketmark-page-size")) ||
+      preferredPageSize;
+  } catch {
+    /* Storage is optional. */
+  }
   let draftStorage;
   try {
     draftStorage = window.sessionStorage;
@@ -93,6 +101,7 @@ export function createApplication() {
   function route() {
     return {
       ...state,
+      preferredPageSize,
       settingsSection: state.settingsSection,
       showingTags,
       tagsPage,
@@ -169,6 +178,7 @@ export function createApplication() {
       activeTags: restored.activeTags,
       query: restored.query,
       page: restored.page,
+      pageSize: restored.pageSize || preferredPageSize,
       sort: restored.sort,
     });
     showingTags = restored.showingTags;
@@ -1582,7 +1592,15 @@ export function createApplication() {
     $("empty-reset").classList.toggle("primary", !primaryAdd);
     $("empty-reset").classList.toggle("subtle", primaryAdd);
     const pages = Math.max(1, Math.ceil(state.total / state.pageSize));
-    $("pagination").hidden = libraryUnavailable || libraryLoading || pages <= 1;
+    // Keep the page-size picker reachable whenever a smaller size would paginate.
+    $("pagination").hidden =
+      libraryUnavailable ||
+      libraryLoading ||
+      state.total <= workspace.pageSizes[0];
+    for (const id of ["previous-page", "page-label", "next-page"])
+      $(id).hidden = pages <= 1;
+    $("page-size").value = String(state.pageSize);
+    PocketmarkSelect.sync($("page-size"));
     $("page-label").textContent = `Page ${state.page} of ${pages}`;
     $("previous-page").disabled = state.page <= 1;
     $("next-page").disabled = state.page >= pages;
@@ -1615,6 +1633,7 @@ export function createApplication() {
     setRefreshBusy(true);
     const params = new URLSearchParams({
       page: String(state.page),
+      pageSize: String(state.pageSize),
       sort: state.sort,
     });
     if (state.query) params.set("fuzzy", "1");
@@ -1629,14 +1648,17 @@ export function createApplication() {
     renderActiveFilters();
     renderTags();
     if (libraryLoading) {
+      // Keep the page-size picker and its focus while a new size loads.
+      const keepPageSize = !!document.activeElement?.closest?.(".page-size");
       if (
-        $("bookmark-grid").contains(document.activeElement) ||
-        $("pagination").contains(document.activeElement)
+        !keepPageSize &&
+        ($("bookmark-grid").contains(document.activeElement) ||
+          $("pagination").contains(document.activeElement))
       )
         $("page-title").focus();
       $("bookmark-grid").hidden = true;
       $("empty-state").hidden = true;
-      $("pagination").hidden = true;
+      $("pagination").hidden = !keepPageSize;
       bulk.render([]);
     }
     $("bookmark-grid").setAttribute("aria-busy", "true");
@@ -1658,7 +1680,7 @@ export function createApplication() {
       for (const id of expandedBookmarkTags)
         if (!visibleIds.has(id)) expandedBookmarkTags.delete(id);
       state.total = result.total || 0;
-      state.pageSize = result.pageSize || 40;
+      state.pageSize = result.pageSize || workspace.defaultPageSize;
       const lastPage = Math.max(1, Math.ceil(state.total / state.pageSize));
       if (state.page > lastPage) {
         state.page = lastPage;
@@ -2166,6 +2188,19 @@ export function createApplication() {
   });
   lifecycle.listen($("next-page"), "click", () => {
     state.page++;
+    commitRoute();
+    refresh();
+  });
+  lifecycle.listen($("page-size"), "change", (event) => {
+    const size = workspace.pageSize(event.currentTarget.value);
+    if (!size || size === state.pageSize) return;
+    state.pageSize = preferredPageSize = size;
+    state.page = 1;
+    try {
+      localStorage.setItem("pocketmark-page-size", String(size));
+    } catch {
+      /* Private browsing may disallow storage. */
+    }
     commitRoute();
     refresh();
   });

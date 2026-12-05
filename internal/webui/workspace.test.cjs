@@ -22,6 +22,22 @@ test('collection/search/sort/page survive a reload and a history round trip', ()
   assert.deepEqual(readRoute(routeSearch(descending)), descending);
 });
 
+test('page size survives the URL and rejects sizes the picker does not offer', () => {
+  const route = readRoute('?q=go&page=2&pageSize=100');
+  assert.equal(route.pageSize, 100);
+  assert.deepEqual(readRoute(routeSearch(route)), route);
+  assert.equal(new URLSearchParams(routeSearch(route)).get('pageSize'), '100');
+  assert.equal(readRoute('').pageSize, 0);
+  for (const raw of ['0', '-20', '201', '50', '1e2', 'abc']) assert.equal(readRoute(`?pageSize=${raw}`).pageSize, 0);
+  assert.equal(routeSearch({ ...readRoute(''), pageSize: 40 }), '');
+  assert.equal(routeSearch({ ...readRoute(''), pageSize: 20 }), '?pageSize=20');
+  // An omitted size defers to the viewer's preference, so an explicit 40 survives a different preference.
+  const explicit = readRoute('?pageSize=40');
+  assert.equal(explicit.pageSize, 40);
+  assert.equal(routeSearch({ ...explicit, preferredPageSize: 100 }), '?pageSize=40');
+  assert.equal(routeSearch({ ...readRoute(''), pageSize: 100, preferredPageSize: 100 }), '');
+});
+
 test('tags directory retains its query and the library context it returns to', () => {
   const route = readRoute('?filter=inbox&q=reading&view=tags&tagQuery=%C3%A9t%C3%A9&tagPage=6');
   assert.deepEqual(readRoute(routeSearch(route)), route);

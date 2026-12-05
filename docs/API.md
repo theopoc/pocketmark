@@ -93,8 +93,9 @@ Query parameters combine with AND:
 | `favorite=1` | Favorites only. |
 | `unread=1` | Unread only. |
 | `page` | One-based page; omitted or nonpositive values become 1. |
+| `pageSize` | Bookmarks per page, 1–200; default 40. Other values return 400. |
 
-The result is `{"links":[…],"total":123,"page":1,"pageSize":40}`. `sort=newest|oldest|title|title_desc|updated` selects ordering; default is newest. List records omit captured text to keep responses small. `fuzzy=1` adds edit-distance-one matches of metadata terms (plus prefix matches) to full-text results, using bounded row-by-row scanning. The web UI sends it automatically for searches; it does not fuzzy-scan captured bodies. `url=<exact URL>` performs an exact duplicate lookup and bypasses other filters.
+The result is `{"links":[…],"total":123,"page":1,"pageSize":40}`, where `pageSize` echoes the requested size. `sort=newest|oldest|title|title_desc|updated` selects ordering; default is newest. List records omit captured text to keep responses small. `fuzzy=1` adds edit-distance-one matches of metadata terms (plus prefix matches) to full-text results, using bounded row-by-row scanning. The web UI sends it automatically for searches; it does not fuzzy-scan captured bodies. `url=<exact URL>` performs an exact duplicate lookup and bypasses other filters.
 
 ## Import and export
 

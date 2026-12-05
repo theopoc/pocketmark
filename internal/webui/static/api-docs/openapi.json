@@ -1216,6 +1216,18 @@
             }
           },
           {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "description": "Bookmarks per page. Values outside 1–200 return 400.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 40
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,
@@ -6777,9 +6789,8 @@
           },
           "pageSize": {
             "type": "integer",
-            "enum": [
-              40
-            ]
+            "minimum": 1,
+            "maximum": 200
           }
         },
         "required": [

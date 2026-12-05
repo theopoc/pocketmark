@@ -238,6 +238,19 @@ func TestFiltersAndPagination(t *testing.T) {
 	if first.Links[39].ID <= second.Links[0].ID {
 		t.Fatal("pages overlap or ordering is not descending")
 	}
+	small, err := s.List(ctx, Filter{Page: 3, PageSize: 20})
+	if err != nil || small.PageSize != 20 || small.Total != 45 || len(small.Links) != 5 {
+		t.Fatalf("custom page size: page=%+v err=%v", small, err)
+	}
+	all, err := s.List(ctx, Filter{PageSize: MaxPageSize})
+	if err != nil || all.PageSize != MaxPageSize || len(all.Links) != 45 {
+		t.Fatalf("maximum page size: page=%+v err=%v", all, err)
+	}
+	for _, size := range []int{-1, MaxPageSize + 1} {
+		if _, err := s.List(ctx, Filter{PageSize: size}); err == nil {
+			t.Fatalf("accepted page size %d", size)
+		}
+	}
 }
 
 func TestNormalizeAndLimits(t *testing.T) {
