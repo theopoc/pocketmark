@@ -304,6 +304,15 @@ func TestCRUDSearchAndGetCannotMutate(t *testing.T) {
 	if err != nil || got.Status != "ready" {
 		t.Fatalf("GET mutated capture state: %+v %v", got, err)
 	}
+	for query, total := range map[string]int{"status=ready": 1, "status=ready&tag=systems&q=memory": 1, "status=pending": 0, "status=failed&tag=systems": 0} {
+		w = request(a, "GET", "/api/links?"+query, "", true, nil)
+		requireStatus(t, w, 200)
+		var page store.Page
+		if err := json.Unmarshal(w.Body.Bytes(), &page); err != nil || page.Total != total {
+			t.Fatalf("filter %s returned %s (%v)", query, w.Body.String(), err)
+		}
+	}
+	requireStatus(t, request(a, "GET", "/api/links?status=queued", "", true, nil), 400)
 	requireStatus(t, request(a, "POST", path+"/capture", "", true, nil), 202)
 	got, err = a.Store.Get(context.Background(), link.ID)
 	if err != nil || got.Status != "pending" {

@@ -25,6 +25,9 @@ function readRoute(search) {
     Number.MAX_SAFE_INTEGER,
   );
   if (filter === "collection" && !collection) filter = "all";
+  const status = Object.hasOwn(captureStatuses, params.get("status"))
+    ? params.get("status")
+    : "";
   return {
     settingsSection: params.has("settings")
       ? settingsSections.has(params.get("settings"))
@@ -34,6 +37,7 @@ function readRoute(search) {
     filter,
     collection: filter === "collection" ? collection : null,
     activeTags: tagValues(params.getAll("tag")),
+    status,
     query: (params.get("q") || "").trim(),
     page: positive(params.get("page")),
     sort: ["newest", "oldest", "title", "title_desc", "updated"].includes(
@@ -54,6 +58,7 @@ function routeSearch(route) {
   if (route.filter === "collection" && route.collection)
     params.set("collection", route.collection);
   for (const tag of route.activeTags) params.append("tag", tag);
+  if (route.status) params.set("status", route.status);
   if (route.query) params.set("q", route.query);
   if (route.page > 1) params.set("page", route.page);
   if (route.sort !== "newest") params.set("sort", route.sort);

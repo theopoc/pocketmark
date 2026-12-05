@@ -80,7 +80,7 @@ curl --fail-with-body -H "Authorization: Bearer $POCKETMARK_ACCESS_TOKEN" "$POCK
 curl --fail-with-body --get "$POCKETMARK_URL/api/links" \
   -H "Authorization: Bearer $POCKETMARK_ACCESS_TOKEN" \
   --data-urlencode 'q=concurrency go' --data-urlencode 'tag=go' --data-urlencode 'tag=reference' \
-  --data-urlencode 'favorite=1' --data-urlencode 'unread=1' --data-urlencode 'page=1'
+  --data-urlencode 'favorite=1' --data-urlencode 'unread=1' --data-urlencode 'status=failed' --data-urlencode 'page=1'
 ```
 
 Query parameters combine with AND:
@@ -92,6 +92,7 @@ Query parameters combine with AND:
 | `tag` | Exact tag name after lowercasing and trimming its edges. Repeat `tag` to require every selected tag. Interior spaces are preserved. Empty values are ignored. |
 | `favorite=1` | Favorites only. |
 | `unread=1` | Unread only. |
+| `status` | One capture state: `pending`, `processing`, `ready` or `failed`. Omit for every state; other values return 400 unless `url` is set. |
 | `page` | One-based page; omitted or nonpositive values become 1. |
 
 The result is `{"links":[…],"total":123,"page":1,"pageSize":40}`. `sort=newest|oldest|title|title_desc|updated` selects ordering; default is newest. List records omit captured text to keep responses small. `fuzzy=1` adds edit-distance-one matches of metadata terms (plus prefix matches) to full-text results, using bounded row-by-row scanning. The web UI sends it automatically for searches; it does not fuzzy-scan captured bodies. `url=<exact URL>` performs an exact duplicate lookup and bypasses other filters.
