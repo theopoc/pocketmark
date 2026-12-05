@@ -192,7 +192,7 @@ function searchExcerpt(value) {
 // `pending` value; "pending" means the job waits for the capture worker, while
 // `processing` means a page is being fetched now.
 const captureStatuses = Object.freeze({
-  pending: "Queued",
+  pending: "Waiting to capture",
   processing: "Saving…",
   ready: "Captured",
   failed: "Capture failed",

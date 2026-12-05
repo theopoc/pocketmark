@@ -3,7 +3,10 @@ import { Icon } from "../../components/icon";
 // Visual treatment per capture status. Labels stay with the caller so the
 // displayed wording has a single source; this map only owns icon and tooltip.
 const captureStatusVisuals = {
-  pending: { icon: "spinner", hint: "Waiting in the capture queue" },
+  pending: {
+    icon: "spinner",
+    hint: "Saving starts when earlier captures finish",
+  },
   processing: { icon: "spinner", hint: "Saving the page text and assets" },
   ready: { icon: "circle-check", hint: "Page text and assets are saved" },
   failed: {

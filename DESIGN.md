@@ -200,7 +200,7 @@ Secondary surfaces use the existing palette and field boundary tokens.
 
 The selection bar inverts against the page: `--bar` (dark in the light theme, light in the dark theme) with `--bar-ink` labels and outline icons, and `--bar-danger` for the Delete icon. Hover tints the button with a translucent `--bar-ink` wash; keyboard focus uses a `--bar-ink` outline. With a hover-capable fine pointer the actions are icon-only 44px buttons with a tooltip on hover and keyboard focus, while touch devices keep visible labels. The actions are Select all, Move, Tags, Favorites, Read/Unread and Refresh captures, then Delete and the clear-selection icon, which is always icon-only. The visible label stays in each button's accessible name. There is no More menu. The bar wraps only when space requires it, without hiding actions. Read uses the circle-check icon whenever at least one selected bookmark is unread; Unread uses the clock icon when every selected bookmark is read, including selections outside the current results.
 
-Action panels use the active theme's `paper`, `ink`, `line`, `control-line` and `accent-soft` tokens. They open above their desktop trigger with protected keyboard focus. Move offers a searchable collection list and Move here; Tags retains the wrapping tag picker and explicitly replaces existing tags. Favorites and reading status offer two explicit commands without an extra apply step. Capture requests have a queue confirmation, and deletion has one destructive confirmation with Cancel focused first. Bulk actions preserve the full frozen selection. Status changes offer Undo, preserving newer metadata and status changes.
+Action panels use the active theme's `paper`, `ink`, `line`, `control-line` and `accent-soft` tokens. They open above their desktop trigger with protected keyboard focus. Move offers a searchable collection list and Move here; Tags retains the wrapping tag picker and explicitly replaces existing tags. Favorites and reading status offer two explicit commands without an extra apply step. Capture refreshes have a confirmation, and deletion has one destructive confirmation with Cancel focused first. Bulk actions preserve the full frozen selection. Status changes offer Undo, preserving newer metadata and status changes.
 
 On phones, a compact selection count, Actions launcher and clear-selection control leave room to select more bookmarks. Actions opens a bottom sheet with labeled full-width rows. Choosing an action replaces the sheet contents; Back returns to the action list without stacking dialogs. Controls have at least 44px targets, the sheet scrolls on short screens and its footer remains reachable. Actions and clear-selection use the same inverted bar colors as the desktop bar, and the sheet matches the active theme.
 
@@ -281,7 +281,7 @@ Library cards in grid and list views render capture status through one component
 
 | Status | Token pair | Icon | Motion |
 | --- | --- | --- | --- |
-| Queued (`pending`) | `status-pending` | spinner | rotates |
+| Waiting to capture (`pending`) | `status-pending` | spinner | rotates |
 | Saving… (`processing`) | `status-pending` | spinner | rotates |
 | Captured (`ready`) | `status-ready` | circle-check | none |
 | Capture failed (`failed`) | `status-failed` | circle-alert | none |
@@ -351,7 +351,7 @@ In grid view, Favorite sits at the right of the card header; in list view, it re
 
 Opening a bookmark displays its article in a right-hand reader panel. Lead with the article title, then the source and reading time when available. Align the title, divider and article on the same reading column. Give section headings, quotations, figures and captions distinct spacing. Images can be enlarged. Code has copy and line-wrap actions. Use captured text when a rich copy is unavailable.
 
-Show capture failures in a compact panel beneath the title. Group the status icon, known cause and retry action together. Keep any previously saved article or files accessible. Queued captures offer a status check. If there is no article or capture in progress, show one empty-state label. The toolbar provides access to the original page for web bookmarks.
+Show capture failures in a compact panel beneath the title. Group the status icon, known cause and retry action together. Keep any previously saved article or files accessible. Captures that are waiting or in progress offer a status check. If there is no article or capture in progress, show one empty-state label. The toolbar provides access to the original page for web bookmarks.
 
 ### Settings
 

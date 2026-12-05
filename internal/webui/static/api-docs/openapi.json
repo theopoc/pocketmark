@@ -1578,7 +1578,7 @@
             "$ref": "#/components/responses/ServerError"
           },
           "202": {
-            "description": "Capture queued",
+            "description": "Capture accepted; the bookmark is pending until the capture worker starts it",
             "content": {
               "application/json": {
                 "schema": {
@@ -1606,7 +1606,7 @@
             "$ref": "#/components/responses/429"
           }
         },
-        "description": "No request body. A processing bookmark or standalone file returns 404. When the worker is disabled the job remains queued. Allowed API key profiles: capture, full.",
+        "description": "No request body. A processing bookmark or standalone file returns 404. When the worker is disabled the bookmark stays pending. Allowed API key profiles: capture, full.",
         "x-api-key-profiles": [
           "capture",
           "full"

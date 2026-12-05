@@ -92,9 +92,16 @@ test("article tags expose each filter's selected state in both layouts", () => {
   }
 });
 
+test("capture badges name the waiting and active states explicitly", () => {
+  const pending = render({ status: "pending" });
+  assert.ok(pending.includes("Waiting to capture"));
+  assert.doesNotMatch(pending, /queued/i);
+  assert.ok(render({ status: "processing" }).includes("Saving…"));
+});
+
 test("capture status pairs every state with a label, tooltip and themed class", () => {
   const cases = [
-    ["pending", "Queued", true],
+    ["pending", "Waiting to capture", true],
     ["processing", "Saving…", true],
     ["ready", "Captured", false],
     ["failed", "Capture failed", false],
