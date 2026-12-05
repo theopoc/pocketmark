@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { saveBookmark, readRoute, routeSearch, createDrafts, readerSnapshot, tagValues, searchExcerpt, captureFailure, bookmarkIssues, requestFailure } = require('../../frontend/src/features/workspace.js').default;
+const { saveBookmark, readRoute, routeSearch, createDrafts, readerSnapshot, tagValues, searchExcerpt, captureStatuses, captureFailure, bookmarkIssues, requestFailure } = require('../../frontend/src/features/workspace.js').default;
 
 test('search excerpts preserve untrusted HTML as literal text and truncated matches', () => {
   assert.deepEqual(searchExcerpt('<img src=x> before \x1ecafé\x1f after'), [
@@ -220,4 +220,12 @@ test('MFA recovery guidance survives service-unavailable responses without expos
   assert.match(requestFailure(503, 'private server error', 'mfa_recovery_required'), /Use a recovery code.*reset MFA/);
   assert.doesNotMatch(requestFailure(503, 'private server error'), /private server error|recovery code/);
   assert.doesNotMatch(requestFailure(500, 'private server error', 'mfa_recovery_required'), /private server error|recovery code/);
+});
+
+test('capture status labels keep API values and say what each state means', () => {
+  assert.deepEqual(Object.keys(captureStatuses), ['pending', 'processing', 'ready', 'failed']);
+  assert.equal(captureStatuses.pending, 'Waiting to capture');
+  assert.equal(captureStatuses.processing, 'Saving…');
+  assert.ok(Object.values(captureStatuses).every((label) => !/queued/i.test(label)));
+  assert.ok(Object.isFrozen(captureStatuses));
 });

@@ -91,3 +91,10 @@ test("article tags expose each filter's selected state in both layouts", () => {
     );
   }
 });
+
+test("capture badges name the waiting and active states explicitly", () => {
+  const pending = render({ status: "pending" });
+  assert.ok(pending.includes("Waiting to capture"));
+  assert.doesNotMatch(pending, /queued/i);
+  assert.ok(render({ status: "processing" }).includes("Saving…"));
+});

@@ -54,7 +54,7 @@ JSON mutation requests use `Content-Type: application/json`. Responses use JSON 
 
 See the [OpenAPI specification](../internal/webui/static/api-docs/openapi.json) for methods, request fields and responses. Deleting a collection moves its direct bookmarks to Inbox and promotes child collections to roots. Bookmark updates replace editable fields, so send all values to retain. Logging out revokes the browser session across restarts and leaves named API keys valid.
 
-New and imported links start with `status:"pending"`. The worker advances them through `processing` to `ready` or `failed`. Capture requests still queue work when the worker is disabled; they do not run until capture is enabled. A URL change clears the old capture and queues the new URL. Editing other fields preserves the capture.
+New and imported links start with `status:"pending"`. The worker advances them through `processing` to `ready` or `failed`. The web UI labels these states **Waiting to capture**, **Saving…**, **Captured** and **Capture failed**; the API values do not change. Capture requests still queue work when the worker is disabled; they do not run until capture is enabled. A URL change clears the old capture and queues the new URL. Editing other fields preserves the capture.
 
 ## Create and edit bookmarks
 

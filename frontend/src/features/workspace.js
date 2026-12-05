@@ -183,6 +183,15 @@ function searchExcerpt(value) {
   }
   return parts;
 }
+// User-facing labels for the stored capture states. The API keeps the
+// `pending` value; "pending" means the job waits for the capture worker, while
+// `processing` means a page is being fetched now.
+const captureStatuses = Object.freeze({
+  pending: "Waiting to capture",
+  processing: "Saving…",
+  ready: "Captured",
+  failed: "Capture failed",
+});
 function captureFailure(message = "") {
   if (/401|403/.test(message))
     return "The site refused access; it may require a sign-in.";
@@ -322,6 +331,7 @@ const workspace = {
   tagValues,
   tagName: nameRules.tagName,
   searchExcerpt,
+  captureStatuses,
   captureFailure,
   bookmarkIssues,
   requestFailure,
