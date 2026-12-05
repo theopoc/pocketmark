@@ -377,7 +377,7 @@ func (a *Server) links(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		link, err := a.Store.FindURL(r.Context(), raw)
-		p := store.Page{Links: []store.Link{}, Page: 1, PageSize: 40}
+		p := store.Page{Links: []store.Link{}, Page: 1, PageSize: store.DefaultPageSize}
 		if err == nil {
 			p.Links = append(p.Links, link)
 			p.Total = 1
@@ -397,7 +397,16 @@ func (a *Server) links(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "page out of range")
 		return
 	}
-	v, e := a.Store.List(r.Context(), store.Filter{Query: q.Get("q"), Collection: q.Get("collection"), Tags: q["tag"], Favorite: q.Get("favorite") == "1", Unread: q.Get("unread") == "1", Status: q.Get("status"), Page: page, Sort: q.Get("sort"), Fuzzy: q.Get("fuzzy") == "1"})
+	pageSize := store.DefaultPageSize
+	if q.Has("pageSize") {
+		n, err := strconv.Atoi(q.Get("pageSize"))
+		if err != nil || n < 1 || n > store.MaxPageSize {
+			fail(w, 400, "pageSize must be between 1 and 200")
+			return
+		}
+		pageSize = n
+	}
+	v, e := a.Store.List(r.Context(), store.Filter{Query: q.Get("q"), Collection: q.Get("collection"), Tags: q["tag"], Favorite: q.Get("favorite") == "1", Unread: q.Get("unread") == "1", Status: q.Get("status"), Page: page, PageSize: pageSize, Sort: q.Get("sort"), Fuzzy: q.Get("fuzzy") == "1"})
 	if e != nil {
 		handleError(w, e)
 		return

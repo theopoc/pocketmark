@@ -27,10 +27,14 @@ try {
       PocketmarkSelect.enhanceAll(document);
       document.getElementById('bookmark-dialog').showModal();
     }, theme);
-    const selectIDs = ['session-idle', 'status-filter', 'tags-letter-picker', 'bookmark-collection', 'collection-parent', 'asset-viewer-select', 'annotation-color'];
+    const selectIDs = ['session-idle', 'status-filter', 'tags-letter-picker', 'bookmark-collection', 'collection-parent', 'asset-viewer-select', 'annotation-color', 'page-size'];
     assert.deepEqual(await page.locator('.app-select-trigger').evaluateAll(nodes => nodes.map(node => node.id).sort()),
       selectIDs.map(id => id + '-trigger').sort(), 'all single-select controls in the app shell are enhanced');
     assert.equal(await page.locator('#bulk-collection-trigger').count(), 0, 'hidden bulk picker remains untouched');
+    if (width >= 601) {
+      const type = id => page.locator(`#${id}-trigger`).evaluate(node => { const style = getComputedStyle(node); return `${style.fontSize} ${style.fontWeight}`; });
+      assert.equal(await type('page-size'), await type('status-filter'), 'compact library pickers share one type size');
+    }
     const trigger = page.getByRole('combobox', { name: 'Collection', exact: true });
     await page.locator('label[for="bookmark-collection-trigger"]').click();
     assert.equal(await trigger.evaluate(element => element === document.activeElement), true, 'label focuses custom control');

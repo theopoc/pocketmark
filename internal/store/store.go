@@ -65,10 +65,18 @@ type Filter struct {
 	// Status keeps only links in one capture state; empty selects every state.
 	Status string
 	Page   int
+	// PageSize is the number of links per page; zero selects DefaultPageSize.
+	PageSize int
 }
 
 // CaptureStatuses lists the capture states a link can be in.
 var CaptureStatuses = []string{"pending", "processing", "ready", "failed"}
+
+// DefaultPageSize and MaxPageSize bound bookmark list pages.
+const (
+	DefaultPageSize = 40
+	MaxPageSize     = 200
+)
 
 type Page struct {
 	Links    []Link `json:"links"`
@@ -284,7 +292,13 @@ func (s *Store) List(ctx context.Context, f Filter) (Page, error) {
 	if f.Page < 1 {
 		f.Page = 1
 	}
-	p := Page{Links: []Link{}, Page: f.Page, PageSize: 40}
+	if f.PageSize == 0 {
+		f.PageSize = DefaultPageSize
+	}
+	if f.PageSize < 1 || f.PageSize > MaxPageSize {
+		return Page{Links: []Link{}, Page: f.Page, PageSize: DefaultPageSize}, fault.Invalid("page size must be between 1 and 200")
+	}
+	p := Page{Links: []Link{}, Page: f.Page, PageSize: f.PageSize}
 	where := " WHERE 1=1"
 	args := []any{}
 	bind := func(value any) string {

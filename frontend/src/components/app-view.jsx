@@ -687,6 +687,19 @@ export function AppView() {
                 {"Next"}
                 <span data-icon="arrow-right" aria-hidden="true"></span>
               </Button>
+              <span className="page-size">
+                <label htmlFor="page-size">{"Per page"}</label>
+                <select
+                  id="page-size"
+                  defaultValue={String(workspace.defaultPageSize)}
+                >
+                  {workspace.pageSizes.map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </span>
             </nav>
             {"\n      "}
           </div>

@@ -8,6 +8,16 @@ const positive = (value, fallback = 1, max = 1000000) =>
   Number(value) > 0
     ? Math.min(Number(value), max)
     : fallback;
+// Bookmarks per library page; the server accepts 1–200 and defaults to 40.
+const pageSizes = [20, 40, 100, 200];
+const defaultPageSize = 40;
+const pageSize = (value) =>
+  pageSizes.find((size) => String(size) === String(value)) || 0;
+// True when the URL names a page size the picker does not offer, so the address can be rewritten.
+const invalidPageSize = (search) => {
+  const params = new URLSearchParams(search);
+  return params.has("pageSize") && !pageSize(params.get("pageSize"));
+};
 const settingsSections = new Set([
   "overview",
   ...settingsEntries.map(({ id }) => id),
@@ -40,6 +50,7 @@ function readRoute(search) {
     status,
     query: (params.get("q") || "").trim(),
     page: positive(params.get("page")),
+    pageSize: pageSize(params.get("pageSize")),
     sort: ["newest", "oldest", "title", "title_desc", "updated"].includes(
       params.get("sort"),
     )
@@ -61,6 +72,12 @@ function routeSearch(route) {
   if (route.status) params.set("status", route.status);
   if (route.query) params.set("q", route.query);
   if (route.page > 1) params.set("page", route.page);
+  // An omitted size means the viewer's preferred size (route.preferredPageSize).
+  if (
+    pageSize(route.pageSize) &&
+    route.pageSize !== (route.preferredPageSize || defaultPageSize)
+  )
+    params.set("pageSize", route.pageSize);
   if (route.sort !== "newest") params.set("sort", route.sort);
   if (route.showingTags) params.set("view", "tags");
   if (route.tagsQuery) params.set("tagQuery", route.tagsQuery);
@@ -331,6 +348,10 @@ const workspace = {
   domain,
   readRoute,
   routeSearch,
+  pageSizes,
+  defaultPageSize,
+  pageSize,
+  invalidPageSize,
   createDrafts,
   readerSnapshot,
   tagValues,
