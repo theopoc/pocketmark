@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"path/filepath"
 	"pocketmark/internal/pgtest"
 	"strings"
@@ -49,7 +48,7 @@ func createProfileKey(t *testing.T, a *testServer, profile string) string {
 	return key.Token
 }
 
-func TestSensitiveRoutesRequireRecentPassword(t *testing.T) {
+func TestAccountChangeRequiresRecentPassword(t *testing.T) {
 	a, db := securityServer(t)
 	login := passwordLogin(t, a)
 	cookie := login.Result().Cookies()[0].String()
@@ -68,21 +67,18 @@ func TestSensitiveRoutesRequireRecentPassword(t *testing.T) {
 		}
 	}
 	requireStatus(t, request(a, "POST", "/api/reauth", `{"password":"wrong"}`, false, headers), 403)
-	requireStatus(t, request(a, "POST", "/api/tokens", `{"name":"without confirmation","profile":"full","expiresAt":0}`, false, headers), 403)
+	requireStatus(t, request(a, "PUT", "/api/account", `{"username":"me","password":"unconfirmed-password"}`, false, headers), 403)
 	requireStatus(t, request(a, "POST", "/api/reauth", `{"password":"test-only-password"}`, false, map[string]string{"Cookie": cookie, "Origin": "https://evil.test"}), 403)
-	var count int
-	if err := db.QueryRow("SELECT count(*) FROM api_tokens").Scan(&count); err != nil || count != 0 {
-		t.Fatalf("unconfirmed request created a key: count=%d err=%v", count, err)
-	}
-	requireStatus(t, request(a, "POST", "/api/reauth", `{"password":"test-only-password"}`, false, headers), 200)
-	requireStatus(t, request(a, "POST", "/api/tokens", `{"name":"confirmed"}`, false, headers), 201)
+	// Other owner settings no longer ask for the password again.
+	requireStatus(t, request(a, "POST", "/api/tokens", `{"name":"no confirmation"}`, false, headers), 201)
 	requireStatus(t, request(a, "GET", "/api/backup", "", false, headers), 200)
+	requireStatus(t, request(a, "POST", "/api/reauth", `{"password":"test-only-password"}`, false, headers), 200)
 	// Confirmation is bound to one session, not to the owner globally.
 	other := additionalTestSession(t, a)
 	if _, err := db.Exec("UPDATE sessions SET confirmed_at=0 WHERE hash=$1", a.sessionHash(other.Value)); err != nil {
 		t.Fatal(err)
 	}
-	requireStatus(t, request(a, "DELETE", "/api/tokens/1", ``, false, map[string]string{"Cookie": other.String()}), 403)
+	requireStatus(t, request(a, "PUT", "/api/account", `{"username":"me","password":"other-session-password"}`, false, map[string]string{"Cookie": other.String()}), 403)
 	// The former server secret is no longer an administrative credential.
 	requireStatus(t, request(a, "PUT", "/api/account", `{"username":"recovered","password":"new-recovery-password"}`, false, map[string]string{"Authorization": "Bearer " + testToken}), 401)
 	requireStatus(t, request(a, "GET", "/api/session", "", false, headers), 200)
@@ -263,17 +259,6 @@ func TestSessionManagementHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireStatus(t, request(a, "GET", "/api/session", "", false, headers), 401)
-}
-
-func TestHeadCannotBypassBackupConfirmation(t *testing.T) {
-	a, db := securityServer(t)
-	cookie := passwordLogin(t, a).Result().Cookies()[0]
-	staleConfirmation(t, db)
-	r := httptest.NewRequest("HEAD", "http://pocketmark.test/api/backup", nil)
-	r.AddCookie(cookie)
-	w := httptest.NewRecorder()
-	a.ServeHTTP(w, r)
-	requireStatus(t, w, 403)
 }
 
 func TestKeyCreationDefaultsAndValidation(t *testing.T) {
