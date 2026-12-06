@@ -9,7 +9,7 @@
   margin: 16px 0;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
 }
 .ai-settings .ai-connect > .button,

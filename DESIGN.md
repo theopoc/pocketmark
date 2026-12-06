@@ -16,6 +16,8 @@ colors:
   accent-soft: "#e2f4f1"
   on-accent: "#fff"
   danger: "#b42318"
+  danger-solid: "#b42318"
+  danger-solid-hover: "#912018"
   success: "#0a6d60"
   focus: "#0b7a6b"
   status-ready: "#0a6d60"
@@ -43,6 +45,11 @@ typography:
     fontFamily: "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
     fontSize: "14px"
     lineHeight: 1.5
+  subheading:
+    fontFamily: "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+    lineHeight: 1.4
   label:
     fontFamily: "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
     fontSize: "12px"
@@ -56,6 +63,7 @@ rounded:
   small: "4px"
   control: "6px"
   field: "10px"
+  menu: "10px"
   button: "12px"
   toast: "16px"
   card: "18px"
@@ -210,7 +218,7 @@ On phones, a compact selection count, Actions launcher and clear-selection contr
 
 **Body and interface font:** Figtree, one embedded variable font (weights 300 to 900, Latin and Latin Extended subsets, SIL Open Font License in `internal/webui/static/fonts/OFL.txt`), with the system sans stack as fallback while it loads. There is no separate display face; titles use the semi-bold to bold weights of the same family. The Chrome extension does not load the font and keeps the system sans stack, because its toast runs inside arbitrary pages. Monospace is used for generated credentials, including API keys, authenticator setup keys and recovery codes.
 
-The hierarchy is compact: headline for library headings, title for bookmark names, body for the base interface, and label for buttons and field labels. Secondary metadata commonly uses (11px–13px). Dialog headings use 22px at weight 700; the selection action panel heading is 18px. The article reader title scales from 28px to 41px on desktop and from 27px to 34px on compact screens. The sign-in introduction uses (42px) on desktop and (30px) on phones; this is an entrance-specific treatment, not a general display scale.
+The hierarchy is compact: headline for library headings, title for bookmark names, body for the base interface, and label for buttons and field labels. Subheading (15px, weight 600) titles sections and cards inside a page: Settings section and guide headings, Settings card titles, the reader notebook and state panel headings, API documentation access, and list-view bookmark titles on phones. Secondary metadata commonly uses (11px–13px); 11px is the smallest interface text, including keyboard hints. The workspace wordmark is 18px at weight 700. The API documentation title follows the headline (34px, 26px on phones); the sign-in card heading uses 26px at weight 700. Settings theme-preview thumbnails draw miniature text (5px–7px) as illustration, not interface type. Dialog headings use 22px at weight 700; the selection action panel heading is 18px. The article reader title scales from 28px to 41px on desktop and from 27px to 34px on compact screens. The sign-in introduction uses (42px) on desktop and (30px) on phones; this is an entrance-specific treatment, not a general display scale.
 
 Login/MFA, settings, help and API documentation use 13px labels/hints and 14px body copy on desktop. Phone fields use 16px.
 
@@ -220,7 +228,7 @@ Login/MFA, settings, help and API documentation use 13px labels/hints and 14px b
 
 The main column uses the full workspace width unless navigation is pinned. Desktop navigation is a floating 280px panel inset 16px from the viewport edges, with a 20px radius, a border and the card shadow; pinning it reserves 312px. On smaller screens and touch devices, navigation opens in a full-height native dialog drawer up to 320px wide. The workspace header is (64px) tall (58px at 900px and below) and has no bottom rule; library content has (32px) horizontal padding and a maximum width of (1680px). Between (901px) and (1150px), horizontal padding becomes (24px).
 
-At (900px) and below, header and library padding become (20px). At (600px) and below, search spans its own row, header actions expand, fields use (16px) text, forms become one column, and bookmark actions move beneath metadata. The reader becomes a full-height edge-to-edge dialog. The sign-in split layout stacks on phones.
+At (900px) and below, header and library padding become (20px). At (600px) and below, the workspace header uses (12px) horizontal padding and library content (16px), search spans its own row, header actions expand, fields use (16px) text, forms become one column, and bookmark actions move beneath metadata. The reader becomes a full-height edge-to-edge dialog. The sign-in split layout stacks on phones.
 
 Library results use one unboxed toolbar beneath search: the result count on the left, selection help, the capture status selector, Refresh, the labeled sort button and view switch together on the right. The status selector defaults to All statuses, keeps a fixed width on desktop and takes its own full-width row first on phones. Controls wrap into reachable rows on phones. Capture status appears on each bookmark, without a library-wide capture summary. Selection leaves these controls in place and opens a floating action bar near the bottom of the viewport.
 
@@ -242,7 +250,7 @@ Manual light/dark changes crossfade the complete view over 240ms using native br
 
 ## Elevation & Depth
 
-Borders and tonal layers organize the workspace. The selected view toggle has a small inset surface lift; dialogs, drawer and toast carry ambient shadows. Focus uses an outline, not an elevation effect.
+Borders and tonal layers organize the workspace. The selected view toggle has a small inset surface lift; dialogs, drawer and toast carry ambient shadows. Focus uses an outline, not an elevation effect. List rows are the one exception: dividers and the shared container would clip an outline, so a focused row shows an inset 3px `focus` bar on its leading edge.
 
 ### Shadow Vocabulary
 - **Selected view:** `0 1px 3px #10182820`.
@@ -251,13 +259,17 @@ Borders and tonal layers organize the workspace. The selected view toggle has a 
 - **Floating navigation panel, cards and results container:** `0 1px 2px #1018280a, 0 6px 18px #1018280a` in light, none in dark (borders separate them).
 - **Navigation drawer on phones:** `12px 0 40px #10182820`.
 - **Selection bar:** `0 14px 40px #00000059`.
-- **Tooltips and menus:** `0 8px 24px #10182833`.
+- **Tooltips and menus:** `0 8px 24px #10182833`, including popovers, select panels, tag suggestions and the reader format tip.
+- **Right-hand side panels (reader, API key detail):** `-12px 0 40px #10182820`, the drawer shadow mirrored.
+- **Range thumbs and pressed filter segments:** the selected-view shadow, `0 1px 3px #10182820`.
+- **Settings theme previews** draw a miniature window with `0 4px 12px #10182830` as part of the illustration.
+- **Grid card hover:** with a hover-capable pointer and motion allowed, grid cards lift 2px and take `0 6px 18px #1018281f`; list rows and focused cards stay still.
 
 **The Floating Panel Rule.** Panels and cards sit on the `bg` ground with a 1px border; in the light theme they also carry the soft card shadow (`--shadow-card`), which is none in the dark theme. Reserve substantial shadows for dialogs, menus and transient feedback.
 
 ## Shapes
 
-Controls use restrained rounded corners; smaller tags and action buttons use the small radius, controls and text inputs the control radius, the search box 14px, icon-only selection-bar buttons and settings cards 12px, grid cards and the results container 18px, panels and the selection bar 20px and dialogs 24px. The extension uses 10px for its controls. Dense list rows have square internal edges within a shared softly rounded results container. Borders are generally (1px). Outline SVG icons use rounded caps and joins with a shared (24 × 24) viewBox and (1.7) stroke width; most visible icons are (15px–18px).
+Radii come from one scale: 4, 6, 10, 12, 14, 16, 18, 20 and 24px, plus 999px for pills and switch tracks and 50% for round marks. Controls use restrained rounded corners; smaller tags and action buttons use the small radius, controls and text inputs the control radius, the search box 14px, icon-only selection-bar buttons and settings cards 12px, grid cards and the results container 18px, panels and the selection bar 20px and dialogs 24px. Menus, popovers, select panels, help panels and bordered content boxes inside panels (code, images, notices) use the 10px menu radius; compact tooltips such as the reader format tip keep the 4px small radius. The extension uses 10px for its controls and keeps its compact 6px choice panel. A nested surface flush with its parent's edge takes the parent radius minus the border (the grid card header's 17px top corners). On coarse pointers, card tags draw a `4px / 13px` elliptical radius so the 4px corner survives their transparent 44px hit-area border. Inline text highlights use 2px, and Settings theme-preview thumbnails may use 1px detail corners. Dense list rows have square internal edges within a shared softly rounded results container. Borders are generally (1px). Outline SVG icons use rounded caps and joins with a shared (24 × 24) viewBox and (1.7) stroke width; most visible icons are (15px–18px). Icons at 14px and below (capture status, choice checks) use a 2px stroke to stay legible; the 36px empty-state illustration uses 1.2.
 
 ## Components
 
@@ -268,7 +280,7 @@ and menu rows retain their documented left-aligned layout.
 
 Compact and direct. Primary actions use teal with `--on-accent` text, subtle actions use the active theme’s neutral control surface and border, and icon actions use transparent backgrounds. Primary and subtle controls use the shared control radius and label type. Hover changes background or border with (160ms ease-out) transitions. Keyboard focus has a (2px) outline and (3px) offset; disabled buttons use (.48) opacity. Phone actions increase their target dimensions where the layout requires it.
 
-Use the primary button to start or submit a panel’s main task, or to recover from an empty view. “Create API key” opens the form with the teal accent and its `--on-accent` text in both themes. When it is open, the submit button takes the primary treatment and “Cancel” uses the neutral treatment. Navigation, informational disclosures and alternative actions stay quiet. Destructive confirmations use the danger treatment; quiet discard controls signal danger on hover and keyboard focus. Selection and focus keep their own cues without promoting a control to primary.
+Use the primary button to start or submit a panel’s main task, or to recover from an empty view. “Create API key” opens the form with the teal accent and its `--on-accent` text in both themes. When it is open, the submit button takes the primary treatment and “Cancel” uses the neutral treatment. Navigation, informational disclosures and alternative actions stay quiet. Destructive confirmations use the danger treatment: a solid `danger-solid` fill with white text, darkening to `danger-solid-hover`, the same in both themes; quiet discard controls signal danger on hover and keyboard focus. Selection and focus keep their own cues without promoting a control to primary.
 
 ### Chips
 Small rectangular tags use the small 4px radius, the neutral `control-hover` fill with `control-ink` text, short padding and compact type. Card tags and the sidebar quick-filter tags share this treatment. Hover or active filter states use the soft accent and teal text (sidebar tags add a `focus` border). Active filter chips use the same 4px radius. Long labels truncate rather than widening the navigation drawer. On phones and coarse pointers, card tags keep their compact look but extend their hit area to 44px tall with a transparent block border offset by a matching negative margin; when tags wrap, neighboring rows share the space between them.
@@ -323,6 +335,8 @@ Grid bookmark cards use the 18px card radius, white background, a line border an
 
 ### Inputs / Fields
 Field boundaries use control-line (#7f8a9d) in light mode and #6b778b in dark mode, providing at least 3:1 against their adjacent field surfaces. Quiet separators keep the line token. Fields retain the control radius and (10px 12px) padding. Focus has a (2px) outline and (2px) offset. Search applies its outline around the complete search container. Read-only fields use the surface fill; form errors appear inline in danger text. Bookmark fields validate the server’s UTF-8 size limits before submission and identify the field to correct. Network/session failures give recovery instructions while retaining unsaved work.
+
+Checkboxes are native 15px inputs tinted with `accent-color: var(--accent)`; `color-scheme` themes their unchecked box. Each sits in a label with its text, which grows to a 44px target on phones.
 
 Collection name fields show a red message only when the server UTF-8 limit is exceeded.
 
@@ -394,7 +408,7 @@ The bookmark editor keeps its heading and save/cancel footer visible around a sc
 
 The bookmark editor offers an unchecked **Save an HTML copy** option for website bookmarks. Capture starts after metadata is saved, reports partial failure without undoing the bookmark, and offers a capture-only retry. Standalone files hide this option. Saved files in the reader focus on attachments and previews; PDF capture stays in the Chrome extension.
 
-Dialogs use theme-matched panels, a dimmed backdrop, labeled headings and separated footer actions. The reader keeps its toolbar above a scrolling article with a comfortable line length. Fit to page fills the Pocketmark viewport and appends the current bookmark to the library breadcrumb. The return control and Escape restore the side panel at the current reading position. Notes and Highlights share a companion pane on wide screens and a separate view on narrow screens. Highlight excerpts retain their saved colors.
+Dialogs use theme-matched panels, a dimmed backdrop, labeled headings and separated footer actions; footer buttons keep the shared 36px button height on desktop and grow to 44px on phones. The reader keeps its toolbar above a scrolling article with a comfortable line length. Fit to page fills the Pocketmark viewport and appends the current bookmark to the library breadcrumb. The return control and Escape restore the side panel at the current reading position. Notes and Highlights share a companion pane on wide screens and a separate view on narrow screens. Highlight excerpts retain their saved colors.
 
 ## Do's and Don'ts
 
