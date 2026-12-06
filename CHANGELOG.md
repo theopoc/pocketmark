@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.2.0](https://github.com/theopoc/pocketmark/compare/v3.1.0...v3.2.0) (2026-12-06)
+
+
+### Features
+
+* **security:** drop the password confirmation dialog ([#269](https://github.com/theopoc/pocketmark/issues/269)) ([1078e96](https://github.com/theopoc/pocketmark/commit/1078e9657a4cf79f65a3ba4fd36b720d9ce7915b))
+* **ui:** serve favicon.ico and an iOS touch icon ([#270](https://github.com/theopoc/pocketmark/issues/270)) ([ecfa4fb](https://github.com/theopoc/pocketmark/commit/ecfa4fb955cb76ca91ed3194ae44829c407b9201))
+
+
+### Bug Fixes
+
+* **backup:** check the S3 destination before building the archive ([#268](https://github.com/theopoc/pocketmark/issues/268)) ([0d5f07b](https://github.com/theopoc/pocketmark/commit/0d5f07be62f6e26575c960449e2575851b6964a1))
+* **ui:** bring the interface back in line with DESIGN.md ([#271](https://github.com/theopoc/pocketmark/issues/271)) ([55390c0](https://github.com/theopoc/pocketmark/commit/55390c01a45dacb3576b94c2a08781b6abea26fa))
+* **ui:** give pagination buttons a 44px touch target on phones ([#266](https://github.com/theopoc/pocketmark/issues/266)) ([3cd5888](https://github.com/theopoc/pocketmark/commit/3cd58888e69cda9710b22001beef21582ab4bc0f))
+* **ui:** resolve low-severity DESIGN.md conformity findings ([#272](https://github.com/theopoc/pocketmark/issues/272)) ([9c5a9d9](https://github.com/theopoc/pocketmark/commit/9c5a9d9649a76a23b358e99674e41ec640dba706))
+
 ## [3.1.0](https://github.com/theopoc/pocketmark/compare/v3.0.0...v3.1.0) (2026-12-05)
 
 
