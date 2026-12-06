@@ -66,7 +66,7 @@
 #token-list .ak-head .ak-create {
   gap: 7px;
   min-height: 38px;
-  border-radius: 7px;
+  border-radius: 6px;
   padding: 8px 15px 8px 12px;
   font-size: 13px;
   font-weight: 600;
@@ -165,7 +165,7 @@ button.ak-expiry:focus-visible {
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 9px;
+  border-radius: 10px;
   color: var(--ak-sub);
   background: var(--ak-base);
   border: 1px solid var(--ak-rule);
@@ -229,7 +229,7 @@ button.ak-expiry:focus-visible {
   align-items: center;
   gap: 2px;
   padding: 3px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--ak-base);
   border: 1px solid var(--ak-hair);
 }
@@ -241,7 +241,7 @@ button.ak-expiry:focus-visible {
   min-height: 28px;
   white-space: nowrap;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 4px;
   font: 550 12px/1.3 var(--font-ui);
   color: var(--muted);
   background: transparent;
@@ -253,7 +253,7 @@ button.ak-expiry:focus-visible {
   color: var(--ak-violet);
   background: var(--ak-surface);
   border-color: var(--ak-rule);
-  box-shadow: 0 1px 3px rgb(10 12 24 / 0.06);
+  box-shadow: 0 1px 3px #10182820;
 }
 .ak-find {
   display: flex;
@@ -405,7 +405,7 @@ button.ak-expiry:focus-visible {
   overflow-wrap: anywhere;
 }
 .ak-identity-text small {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted);
   line-height: 1.45;
@@ -414,9 +414,9 @@ button.ak-expiry:focus-visible {
   display: inline-block;
   padding: 2px 7px;
   border: 1px solid var(--ak-rule);
-  border-radius: 5px;
+  border-radius: 4px;
   font-weight: 550;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.35;
   white-space: nowrap;
   color: var(--ak-sub);
@@ -438,7 +438,7 @@ button.ak-expiry:focus-visible {
   background: none;
   color: var(--ak-sub);
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   font: 500 12px/1.4 var(--font-ui);
 }
 .ak-toggle.active {
@@ -534,7 +534,7 @@ button.ak-expiry:focus-visible {
   .ak-symbol {
     width: 31px;
     height: 31px;
-    border-radius: 8px;
+    border-radius: 10px;
   }
   .ak-identity {
     gap: 8px;
@@ -641,7 +641,7 @@ button.ak-expiry:focus-visible {
   }
   .ak-mobile-label {
     display: inline;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--muted);
   }
   .ak-state-cell .ak-mobile-label {
