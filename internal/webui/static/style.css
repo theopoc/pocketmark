@@ -589,7 +589,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .file-types-hint { margin: 0 0 4px; }
 .bookmark-capture-option { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .bookmark-capture-option label { display: flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; }
-.bookmark-capture-option input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+.bookmark-capture-option input { width: 15px; height: 15px; margin: 0; flex-shrink: 0; }
 .bookmark-capture-option .field-hint { margin: 4px 0 0 24px; }
 @media (max-width: 600px) {
   .bookmark-capture-option label { min-height: 44px; }

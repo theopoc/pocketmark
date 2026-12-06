@@ -408,7 +408,7 @@ The bookmark editor keeps its heading and save/cancel footer visible around a sc
 
 The bookmark editor offers an unchecked **Save an HTML copy** option for website bookmarks. Capture starts after metadata is saved, reports partial failure without undoing the bookmark, and offers a capture-only retry. Standalone files hide this option. Saved files in the reader focus on attachments and previews; PDF capture stays in the Chrome extension.
 
-Dialogs use theme-matched panels, a dimmed backdrop, labeled headings and separated footer actions; footer buttons keep the shared 36px button height. The reader keeps its toolbar above a scrolling article with a comfortable line length. Fit to page fills the Pocketmark viewport and appends the current bookmark to the library breadcrumb. The return control and Escape restore the side panel at the current reading position. Notes and Highlights share a companion pane on wide screens and a separate view on narrow screens. Highlight excerpts retain their saved colors.
+Dialogs use theme-matched panels, a dimmed backdrop, labeled headings and separated footer actions; footer buttons keep the shared 36px button height on desktop and grow to 44px on phones. The reader keeps its toolbar above a scrolling article with a comfortable line length. Fit to page fills the Pocketmark viewport and appends the current bookmark to the library breadcrumb. The return control and Escape restore the side panel at the current reading position. Notes and Highlights share a companion pane on wide screens and a separate view on narrow screens. Highlight excerpts retain their saved colors.
 
 ## Do's and Don'ts
 
