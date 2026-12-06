@@ -42,19 +42,6 @@
   .desk-emblem {
   display: none;
 }
-#settings-page
-  .settings-layout:has(
-    .settings-feature:not([hidden], [data-settings-panel="api-keys"])
-  ) {
-  background: var(--paper);
-}
-#settings-page
-  .settings-workspace:has(
-    > .settings-feature:not([hidden], [data-settings-panel="api-keys"])
-  ) {
-  max-width: 1192px;
-  padding: clamp(40px, 5vw, 70px) clamp(34px, 4.8vw, 76px) 60px;
-}
 .settings-workspace:has(> .settings-feature:not([hidden])) .desk-path {
   margin-bottom: 22px;
 }
@@ -240,12 +227,6 @@
   padding: 0;
 }
 @media (max-width: 900px) {
-  #settings-page
-    .settings-workspace:has(
-      > .settings-feature:not([hidden], [data-settings-panel="api-keys"])
-    ) {
-    padding: 20px clamp(18px, 4.6vw, 42px) 48px;
-  }
   #settings-page .settings-navigation {
     display: none;
   }

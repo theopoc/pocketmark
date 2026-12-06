@@ -63,11 +63,25 @@
 .api-docs .swagger-ui .highlight-code .microlight { background: var(--surface) !important; color: var(--ink) !important; }
 .api-docs .swagger-ui .highlight-code .microlight:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .api-docs .swagger-ui .opblock .opblock-summary-method { text-shadow: none; }
-.api-docs .swagger-ui .opblock.opblock-get .opblock-summary-method { background: #245e9b; }
-.api-docs .swagger-ui .opblock.opblock-post .opblock-summary-method { background: #0a6d60; }
-.api-docs .swagger-ui .opblock.opblock-post { border-color: #0a6d60; background: color-mix(in srgb, #0a6d60 8%, transparent); }
-.api-docs .swagger-ui .opblock.opblock-put .opblock-summary-method { background: #875412; }
-.api-docs .swagger-ui .opblock.opblock-delete .opblock-summary-method { background: #b42318; }
+/* Method badges keep fixed, white-labelled hues in both themes; every operation
+   frame, tint and active tab derives from them and the theme tokens instead of
+   Swagger's defaults. */
+.api-docs {
+  --method-get: #245e9b;
+  --method-post: #0a6d60;
+  --method-put: #875412;
+  --method-delete: #b42318;
+  --method-other: #5f6b7d;
+}
+.api-docs .swagger-ui .opblock { --method: var(--method-other); }
+.api-docs .swagger-ui .opblock.opblock-get { --method: var(--method-get); }
+.api-docs .swagger-ui .opblock.opblock-post { --method: var(--method-post); }
+.api-docs .swagger-ui .opblock.opblock-put { --method: var(--method-put); }
+.api-docs .swagger-ui .opblock.opblock-delete { --method: var(--method-delete); }
+.api-docs .swagger-ui .opblock[class*="opblock-"] { border-color: color-mix(in srgb, var(--method) 45%, var(--line)); background: color-mix(in srgb, var(--method) 6%, var(--paper)); }
+.api-docs .swagger-ui .opblock[class*="opblock-"] .opblock-summary { border-color: color-mix(in srgb, var(--method) 45%, var(--line)); }
+.api-docs .swagger-ui .opblock[class*="opblock-"] .opblock-summary-method { background: var(--method); color: #fff; }
+.api-docs .swagger-ui .opblock[class*="opblock-"] .tab-header .tab-item.active h4 span::after { background: var(--accent); }
 /* Generated controls keep the shared field/button identity without restyling code. */
 .api-docs .swagger-ui .app-select-trigger,
 .api-docs .swagger-ui input:not([type="checkbox"]):not([type="radio"]),

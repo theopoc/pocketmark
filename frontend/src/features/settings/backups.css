@@ -265,12 +265,8 @@
 .bk-running,
 .bk-retry,
 .bk-queued {
-  color: #8a5300;
-  background: #fff3d6;
-}
-[data-theme="dark"] :is(.bk-running, .bk-retry, .bk-queued) {
-  color: #f5c76b;
-  background: #3a2e12;
+  color: var(--status-pending);
+  background: var(--status-pending-soft);
 }
 .bk-pages,
 .bk-pages div {
