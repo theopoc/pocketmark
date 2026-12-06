@@ -268,21 +268,20 @@ are authenticated. Invalid Authorization never falls back to a valid cookie.
 
 ### Password confirmation
 
-Browser sessions require password confirmation within the last **five minutes**
-for password changes, creating or changing API keys, downloading a
-full backup, changing inactivity timeout, and revoking sessions through the session
-management endpoints. Fresh password login/setup counts as confirmation. Expiry
-returns HTTP 403 with `{"error":"Confirm your password to continue.","code":"reauth_required"}`
-before the handler runs. Call `POST /api/reauth` with `{password}` using the same
-browser session, then retry. Incorrect passwords return 403; expired/revoked sessions
-return 401. Confirmation shares the login attempt limiter and bounded serialized
-password work; busy/throttled requests return 429 with Retry-After. A confirmation
-is tied to one session and cannot revive a revoked session or old account credentials.
+Changing the username or password (`PUT /api/account`) requires password confirmation
+within the last **five minutes** for browser sessions. Fresh password login/setup counts
+as confirmation. Expiry returns HTTP 403 with
+`{"error":"Confirm your password to continue.","code":"reauth_required"}` before the
+handler runs. Call `POST /api/reauth` with `{password}` using the same browser session,
+then retry. The account form always asks for the current password and calls this
+endpoint first. Incorrect passwords return 403; expired/revoked sessions return 401.
+Confirmation shares the login attempt limiter and bounded serialized password work;
+busy/throttled requests return 429 with Retry-After. A confirmation is tied to one
+session and cannot revive a revoked session or old account credentials.
 
-Normal logout remains possible without
-password confirmation. The UI prompts only when needed and clears the entered
-password when the confirmation dialog closes. Backup navigation always confirms
-first and streams the download normally, without buffering the ZIP in the UI.
+Other owner actions (API keys, sessions, backups, AI tagging) need only the signed-in
+owner session. Changing the authenticator or recovery codes asks for the password in
+its own form.
 
 ### API key profiles and lifetime
 
@@ -316,15 +315,15 @@ stored or returned by listing; no session secret is exposed.
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/sessions` | Owner-only list of at most 32 unexpired sessions: `{id,createdAt,lastUsedAt,expiresAt,idleTimeoutMinutes,device,ipAddress,current}`. Times are Unix seconds; legacy creation/activity may be 0. Device is the client-supplied User-Agent, truncated to 256 bytes. `ipAddress` is the IPv4 or IPv6 address at session creation, or an empty string for older sessions and unknown peers. The server uses the direct peer unless a configured trusted proxy supplies the client address. |
-| `PATCH /api/sessions/current` | Cookie session and recent confirmation required; `{idleTimeoutMinutes: 0|15|60|1440}`. Applies only to this browser. |
-| `DELETE /api/sessions/{id}` | Owner and recent confirmation; revoke a session by its numeric ID. 404 if missing. Revocation persists across restart. |
-| `DELETE /api/sessions/others` | Cookie session and recent confirmation; revoke all sessions except the current one. |
+| `PATCH /api/sessions/current` | Cookie session required; `{idleTimeoutMinutes: 0|15|60|1440}`. Applies only to this browser. |
+| `DELETE /api/sessions/{id}` | Owner only; revoke a session by its numeric ID. 404 if missing. Revocation persists across restart. |
+| `DELETE /api/sessions/others` | Cookie session required; revoke all sessions except the current one. |
 
 New sessions have a 24-hour inactivity timeout and a seven-day absolute expiry.
 Every authenticated request counts as activity, including background refresh from
 an open library. Server-side conditional updates cannot revive an expired session.
 Choosing 0 disables only inactivity expiry. Legacy sessions retain their original
-absolute expiry and require fresh confirmation before sensitive actions. Password
+absolute expiry and require fresh confirmation before changing the username or password. Password
 changes revoke all previous sessions, and backups continue to omit browser sessions.
 
 ### Cached card image
@@ -345,10 +344,10 @@ for capture, invalidation and image limits.
 
 Automatic classification and manual scans assign up to three lowercase English tags per bookmark, regardless of the article’s language. Both reuse relevant English tags from the library and can create new ones when none fit, including in a library with no tags yet.
 
-The owner session reads `GET /api/ai-tagging` for connection state, selected model, eligible count and scan progress. Under the same path, POST to `connect` to obtain an OpenAI authorization URL, then to `finish` with `{"callback":"<return address>"}`. Keep both URLs private. POST to `models` to get the account catalog, then to `model` with `{"model":"<catalog ID>"}`. POST `connect-claude` with `{"apiKey":"<Anthropic API key>"}` to validate and save an Anthropic key, select the Claude provider and preselect `claude-haiku-5-5`. The key is write-only. POST `provider` with `{"provider":"chatgpt"|"claude"}` to switch between connected providers. `models`, `model`, `test` and `enable` act on the selected provider, and `disconnect` accepts an optional `{"provider":...}` body. POST `prompt` with `{"prompt":"<instructions>"}` to replace the built-in tagging guidance; the settings response returns it as `prompt` (empty when the default applies), with `defaultPrompt` and `promptMaxLength` (4,000 characters, enforced by the server). Whitespace is trimmed, and an empty prompt or the default text resets to the default. The server always appends the fixed output-format rules it parses. The `test` action uses a fictional example and the built-in prompt. The `enable`, `pause`, `disconnect`, `scan` and `resume` actions control background classification. Connection changes, model and prompt changes, activation, starting a scan and resuming work require recent owner password confirmation. [Owner guide](GUIDE.md#ai-tagging).
+The owner session reads `GET /api/ai-tagging` for connection state, selected model, eligible count and scan progress. Under the same path, POST to `connect` to obtain an OpenAI authorization URL, then to `finish` with `{"callback":"<return address>"}`. Keep both URLs private. POST to `models` to get the account catalog, then to `model` with `{"model":"<catalog ID>"}`. POST `connect-claude` with `{"apiKey":"<Anthropic API key>"}` to validate and save an Anthropic key, select the Claude provider and preselect `claude-haiku-5-5`. The key is write-only. POST `provider` with `{"provider":"chatgpt"|"claude"}` to switch between connected providers. `models`, `model`, `test` and `enable` act on the selected provider, and `disconnect` accepts an optional `{"provider":...}` body. POST `prompt` with `{"prompt":"<instructions>"}` to replace the built-in tagging guidance; the settings response returns it as `prompt` (empty when the default applies), with `defaultPrompt` and `promptMaxLength` (4,000 characters, enforced by the server). Whitespace is trimmed, and an empty prompt or the default text resets to the default. The server always appends the fixed output-format rules it parses. The `test` action uses a fictional example and the built-in prompt. The `enable`, `pause`, `disconnect`, `scan` and `resume` actions control background classification. [Owner guide](GUIDE.md#ai-tagging).
 
 ### Remote backups
 
-The owner session can read `GET /api/backups` for effective settings, environment-managed fields, last successful timestamp and the latest 20 runs. Credentials are write-only. Preview the next three occurrences with `POST /api/backups/preview` and the fields `Cron` and `Zone`. Other backup mutations require recent owner password confirmation.
+The owner session can read `GET /api/backups` for effective settings, environment-managed fields, last successful timestamp and the latest 20 runs. Credentials are write-only. Preview the next three occurrences with `POST /api/backups/preview` and the fields `Cron` and `Zone`.
 
 Use `PUT /api/backups/settings` to save settings, `POST /api/backups/test` to probe S3 and `POST /api/backups/telegram/test` to send a test message. The probes accept unsaved settings. `POST /api/backups/run` queues one manual request and returns its ID (HTTP 202). Further requests return the existing waiting ID. `POST /api/backups/{id}/cancel` cancels an unfinished run. Submit a decrypted custom ZIP to `POST /api/backups/library` for manifest review, then repeat with `?confirm=1` to restore into an empty library. Full ZIP recovery uses PostgreSQL. [Owner guide](GUIDE.md#scheduled-remote-backups).

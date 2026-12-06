@@ -740,7 +740,7 @@ export function createApplication() {
     $("login-username").focus();
   }
 
-  async function api(path, options = {}, retried = false) {
+  async function api(path, options = {}) {
     const headers = new Headers(options.headers || {});
     if (options.body && !headers.has("Content-Type"))
       headers.set("Content-Type", "application/json");
@@ -773,10 +773,6 @@ export function createApplication() {
       }
     }
     if (!response.ok) {
-      if (body?.code === "reauth_required" && !retried) {
-        await security.confirm();
-        return api(path, options, true);
-      }
       const loginPath = [
         "/api/login",
         "/api/setup",
@@ -815,7 +811,6 @@ export function createApplication() {
     api,
     renderSessions,
     confirmAction,
-    toast,
     signOutCurrent: openLogoutDialog,
   });
 

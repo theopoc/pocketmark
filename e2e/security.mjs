@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { selectSettings, settingsNavigationJourney } from './settings.mjs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
 
 async function chooseOption(page, id, label) {
   const trigger = page.locator(`#${id}-trigger`);
@@ -14,8 +13,7 @@ async function chooseOption(page, id, label) {
   assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
 }
 
-// Hold a real, successful server result after commit; reauthentication challenges
-// and newer list requests continue through the normal HTTP path.
+// Hold a real, successful server result after commit; newer list requests continue through the normal HTTP path.
 async function holdKeyResponse(page, url, method) {
   let receive, release, captured = false;
   const ready = new Promise(resolve => { receive = resolve; });
@@ -99,7 +97,6 @@ async function verifyConcurrentKeyChanges(page, peer, url, key, password, events
   for (let attempt = 0; attempt < 5 && await search.inputValue() !== ''; attempt++) await search.fill('');
   assert.equal(await search.inputValue(), '');
   const request = peer.request, endpoint = url('/api/tokens/' + key.id);
-  assert.equal((await request.post(url('/api/reauth'), {data:{password}})).status(), 200);
   assert.equal((await request.patch(endpoint, {data:{name:'Peer renamed key'}})).status(), 200);
   const created = await request.post(url('/api/tokens'), {data:{name:'Peer reader', profile:'read', expiresAt:0}});
   assert.equal(created.status(), 201);
@@ -145,12 +142,6 @@ export async function securityJourney({ browser, page, base, username, password,
   const url = path => new URL(path, base).href;
   const request = page.request;
   const settle = async () => { await page.evaluate(async () => { await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))); }); };
-  const expireConfirmation = () => {
-    if (!process.env.E2E_DATABASE_URL) return false;
-    assert.equal(base.hostname, '127.0.0.1');
-    execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', process.env.E2E_DATABASE_URL, '-c', 'UPDATE sessions SET confirmed_at=0']);
-    return true;
-  };
   const peer = await browser.newContext({ userAgent: 'Synthetic second browser / security regression' });
   try {
     assert.equal((await peer.request.post(url('/api/login'), { data: { username, password } })).status(), 200);
@@ -223,22 +214,8 @@ export async function securityJourney({ browser, page, base, username, password,
     assert.equal(await page.locator('[name="token-profile"]:checked').inputValue(), 'capture');
     assert.equal(await page.locator('#tokens-error').evaluate(node => document.activeElement === node && node.getBoundingClientRect().top >= 0 && node.getBoundingClientRect().top < innerHeight), true);
     await page.setViewportSize({ width: 1280, height: 720 });
-    const expired = expireConfirmation();
-    if (expired) {
-      // Cancelling stale-password verification releases the lock without issuing a key.
-      await page.locator('#token-form').getByRole('button', {name:'Create key',exact:true}).click();
-      await page.locator('#reauth-cancel').click();
-      await page.locator('#tokens-error').filter({hasText:'cancelled'}).waitFor();
-      assert.equal(await page.locator('#token-name').inputValue(), 'Synthetic extension');
-      assert.equal(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload',{cancelable:true}))), false);
-    }
     const heldCreate = await holdKeyResponse(page, url('/api/tokens'), 'POST');
     await page.locator('#token-form').getByRole('button', { name: 'Create key', exact: true }).click();
-    if (expired) {
-      await page.locator('#reauth-dialog').waitFor({ state: 'visible' });
-      await page.locator('#reauth-password').fill(password);
-      await page.locator('#reauth-submit').click();
-    }
     await heldCreate.ready;
     await assertKeyRouteProtected(page);
     await page.keyboard.press('Escape');
@@ -251,7 +228,7 @@ export async function securityJourney({ browser, page, base, username, password,
     await page.locator('#new-token').waitFor({ state: 'visible' });
     await heldCreate.remove();
     await assertKeyRouteProtected(page);
-    assert.equal(await page.locator('#reauth-dialog').isVisible(), false);
+    assert.equal(await page.locator('#reauth-dialog').count(), 0);
     const original = await page.locator('#new-token-value').inputValue();
     assert.equal(original.length, 64);
     assert.equal(await page.locator('#new-token-value').getAttribute('type'), 'password');
@@ -293,16 +270,10 @@ export async function securityJourney({ browser, page, base, username, password,
     await inspector.locator('#token-rename').press('Escape');
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Rename Synthetic extension');
     assert.equal((await request.delete(url('/api/links/99999'), { headers: { Authorization: `Bearer ${original}` } })).status(), 403);
-    expireConfirmation();
     const heldRotate = await holdKeyResponse(page, url('/api/tokens/'+key.id+'/rotate'), 'POST');
     const heldList = await holdKeyResponse(page, url('/api/tokens'), 'GET');
     await page.getByRole('button', { name: 'Rotate key for Synthetic extension', exact: true }).click();
     await page.locator('#confirm-action-submit').click();
-    if (expired) {
-      await page.locator('#reauth-dialog').waitFor({ state: 'visible' });
-      await page.locator('#reauth-password').fill(password);
-      await page.locator('#reauth-submit').click();
-    }
     await heldRotate.ready;
     await assertKeyRouteProtected(page);
     heldRotate.release();
@@ -334,26 +305,12 @@ export async function securityJourney({ browser, page, base, username, password,
 
     await checkConcurrentKeyChanges(page, peer, url, key, password);
 
-    // The backup link always requests password confirmation, even after login.
+    // The backup link downloads directly, without asking for the password again.
     await selectSettings(page, 'backup');
     await page.getByRole('button', { name: /^Download & restore/ }).click();
-    await page.getByRole('link', { name: 'Download full backup', exact: true }).click();
-    await page.locator('#reauth-dialog').waitFor({ state: 'visible' });
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'reauth-password');
-    await page.locator('#reauth-password').fill('incorrect-password');
-    await page.locator('#reauth-submit').click();
-    await page.locator('#reauth-error').filter({ hasText: 'Incorrect password' }).waitFor();
-    if (process.env.E2E_SCREENSHOTS) {
-      await mkdir(process.env.E2E_SCREENSHOTS, { recursive: true });
-      await settle();
-      await page.screenshot({ path: join(process.env.E2E_SCREENSHOTS, 'confirmation-error.png'), fullPage: false });
-    }
-    await page.locator('#reauth-password').fill(password);
     const download = page.waitForEvent('download');
-    await page.locator('#reauth-submit').click();
+    await page.getByRole('link', { name: 'Download full backup', exact: true }).click();
     assert.match((await download).suggestedFilename(), /backup.*zip/);
-    await page.waitForFunction(() => document.getElementById('reauth-password').value === '');
-    assert.equal(await page.locator('#reauth-password').inputValue(), '');
     await page.getByRole('dialog', { name: 'Download & restore' }).getByRole('button', { name: 'Close', exact: true }).click();
 
     await selectSettings(page, 'sessions');
@@ -421,15 +378,6 @@ export async function securityJourney({ browser, page, base, username, password,
     await page.locator('#confirm-action-submit').click();
     await keyRow.waitFor({state: 'detached'});
     assert.equal((await (await request.get(url('/api/tokens'))).json()).some(token => token.id === key.id), false);
-    // Clicking outside must cancel without starting a download or retaining the password.
-    await selectSettings(page, 'backup');
-    await page.getByRole('button', { name: /^Download & restore/ }).click();
-    await page.getByRole('link', { name: 'Download full backup', exact: true }).click();
-    await page.locator('#reauth-password').fill('not-submitted');
-    await page.mouse.click(0, 0);
-    await page.waitForFunction(() => document.getElementById('reauth-password').value === '');
-    assert.equal(await page.locator('#reauth-password').inputValue(), '');
-    await page.getByRole('dialog', { name: 'Download & restore' }).getByRole('button', { name: 'Close', exact: true }).click();
     await page.locator('#settings-page [data-settings-back]:visible').click();
     assert.equal(await page.locator('#new-token-value').count(), 0);
   } finally { await peer.close(); }

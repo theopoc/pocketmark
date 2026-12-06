@@ -3,75 +3,19 @@ import { createLifecycle } from "../lib/lifecycle.js";
 ("use strict");
 const security = {
   create(
-    { api, toast, confirmAction, signOutCurrent, renderSessions },
+    { api, confirmAction, signOutCurrent, renderSessions },
     browser = globalThis,
   ) {
     const lifecycle = createLifecycle(browser);
     const { document } = browser;
-    const window = browser;
     const $ = (id) => document.getElementById(id);
-    const dialog = $("reauth-dialog");
     const timeoutDialog = $("session-idle-dialog");
     const timeoutSelect = $("session-idle");
     let savedTimeout = null,
       savingTimeout = false,
       timeoutRevision = 0;
-    let pending,
-      resolveConfirmation,
-      rejectConfirmation,
-      confirmed = false,
-      submitting = false,
-      view = 0,
+    let view = 0,
       generation = 0;
-    function confirmPassword() {
-      if (pending) return pending;
-      confirmed = false;
-      $("reauth-form").reset();
-      $("reauth-error").textContent = "";
-      pending = new Promise((resolve, reject) => {
-        resolveConfirmation = resolve;
-        rejectConfirmation = reject;
-      });
-      dialog.showModal();
-      $("reauth-password").focus();
-      return pending;
-    }
-    lifecycle.listen(dialog, "close", () => {
-      $("reauth-password").value = "";
-      if (confirmed) resolveConfirmation?.();
-      else
-        rejectConfirmation?.(
-          new Error("Password confirmation cancelled. No action was taken."),
-        );
-      pending = resolveConfirmation = rejectConfirmation = null;
-    });
-    lifecycle.listen(dialog, "cancel", (event) => {
-      if (submitting) event.preventDefault();
-    });
-    lifecycle.listen($("reauth-cancel"), "click", () => {
-      if (!submitting) dialog.close();
-    });
-    lifecycle.listen($("reauth-form"), "submit", async (event) => {
-      event.preventDefault();
-      if (submitting) return;
-      submitting = true;
-      $("reauth-submit").disabled = $("reauth-cancel").disabled = true;
-      $("reauth-error").textContent = "";
-      try {
-        await api("/api/reauth", {
-          method: "POST",
-          body: JSON.stringify({ password: $("reauth-password").value }),
-        });
-        confirmed = true;
-        dialog.close();
-      } catch (error) {
-        $("reauth-error").textContent = error.message;
-        $("reauth-password").select();
-      } finally {
-        submitting = false;
-        $("reauth-submit").disabled = $("reauth-cancel").disabled = false;
-      }
-    });
     function updateCount(count) {
       document
         .querySelectorAll("[data-settings-session-count]")
@@ -232,16 +176,6 @@ const security = {
         PocketmarkSelect.sync(timeoutSelect);
       }
     });
-    lifecycle.listen(document, "click", async (event) => {
-      if (!event.target.closest?.('a[href="/api/backup"]')) return;
-      event.preventDefault();
-      try {
-        await confirmPassword();
-        window.location.assign("/api/backup");
-      } catch (error) {
-        toast(error.message, true);
-      }
-    });
     function closeSessionDialogs() {
       if (timeoutDialog.open) timeoutDialog.close();
       if ($("session-details-dialog").open) $("session-details-dialog").close();
@@ -260,7 +194,6 @@ const security = {
       clearSessionMessages();
     }
     return {
-      confirm: confirmPassword,
       loadSessions,
       closeSessionDialogs,
       clear,
@@ -268,7 +201,6 @@ const security = {
         view++;
         generation++;
         lifecycle.dispose();
-        pending = resolveConfirmation = rejectConfirmation = null;
       },
     };
   },
