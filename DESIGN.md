@@ -26,6 +26,7 @@ colors:
   status-pending-soft: "#fff3d6"
   status-neutral: "#5f6b7d"
   status-neutral-soft: "#eef1f6"
+  favorite: "#d1491f"
 typography:
   headline:
     fontFamily: "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
@@ -173,6 +174,7 @@ The palette is cool and restrained; the frontmatter records the reusable CSS col
 - **Ink and muted gray-blue:** ink carries titles and body text; muted carries secondary descriptions and metadata.
 - **White paper and cool surfaces:** bg is the page ground behind floating panels, paper is the panel and content surface, and surface supports result headers, menus and secondary containers. Line defines quiet dividers.
 - **Semantic status:** success marks ready/read states; danger marks failed states and destructive affordances. Capture status has its own `status-*` ink and `status-*-soft` tint pairs (ready, failed, pending, neutral) so badges and the reader state panel stay in step across themes; pending and processing use amber with explicit labels.
+- **Favorite:** a warm `favorite` orange fills the selected favorite star on cards, rows and the favorite toast, with the same value in both themes.
 
 **The Action Accent Rule.** Use teal for primary actions, selection and focus. Success shares the teal family and is always paired with a label and icon; failure uses red, pending uses amber.
 
@@ -188,7 +190,7 @@ Every added or modified component must match both the design system and the acti
 
 Entered search text uses `ink`; mobile action labels use the readable `muted` token rather than the desktop icon gray. The sign-in theme toggle keeps a translucent hover surface over its deep teal introduction panel. Programmatically focused Settings headings use the same teal outline as other keyboard targets. Quiet Delete actions in files and annotations use `danger` on hover and focus, independently of their position among other actions.
 
-API documentation applies theme tokens to expanded response headers, examples and SVG paths as well as the collapsed overview; forced colors retain system icon colors. Operation permalinks are separate, labeled keyboard targets beside the summary buttons. Generated parameter fields have accessible names, and scrollable code examples can receive keyboard focus.
+API documentation operation blocks take their frame, tint and summary border from the method hue mixed into `line` and `paper`; the active tab underline uses `accent`. Method badges keep fixed white-labelled hues in both themes (GET `#245e9b`, POST `#0a6d60`, PUT `#875412`, DELETE `#b42318`, others `#5f6b7d`), declared once as `--method-*` in the API docs stylesheet. API documentation applies theme tokens to expanded response headers, examples and SVG paths as well as the collapsed overview; forced colors retain system icon colors. Operation permalinks are separate, labeled keyboard targets beside the summary buttons. Generated parameter fields have accessible names, and scrollable code examples can receive keyboard focus.
 
 <a id="approved-secondary-refinements--1-november-2026"></a>
 
@@ -224,7 +226,7 @@ Library results use one unboxed toolbar beneath search: the result count on the 
 
 Desktop list rows place the favorite star and a site icon (or neutral bookmark icon when unavailable) before the title and description, with domain and tags in separate columns. Narrow screens retain the stacked metadata layout. The list has its own rounded outline beneath the toolbar. Rows retain trailing state/actions. Select bookmarks by clicking or tapping a free area, using Shift for a range or dragging a mouse selection rectangle; titles and action buttons retain their actions. Focused bookmark groups support Space and Shift+Space, with Escape to clear. A floating selection bar shows the total selection count, with every action exposed on desktop and a clear-selection icon named for assistive technology. Phones open the action list and its dedicated forms in a bottom sheet; page padding and toast placement follow its measured height. Its help panel opens on click or keyboard and fits phone widths. Grid uses auto-filled columns with a minimum target of (260px), a (16px) gap and one column on phones. Switching view retains the same bookmark structure and state. Reuse the compact spacing rhythm recorded in the frontmatter rather than introducing spacious promotional sections.
 
-Beneath the results, pagination centers Previous, “Page N of M” and Next, followed by a labeled Per page picker (20, 40, 100 or 200) built on the shared select. The bar appears when more than 20 bookmarks match; with a single page only the picker remains. Choosing a size returns to page 1, keeps focus on the picker and becomes the remembered preference; the URL records a size only when it differs from that preference. The trigger is compact (36px, with the 12px label type the toolbar selects use) with a fine pointer and follows the shared 44px, 16px field size on phones and touch devices. Previous and Next keep the 36px button height with a fine pointer and grow to the 44px touch target on phones and touch devices.
+Beneath the results, pagination centers Previous, “Page N of M” and Next, followed by a labeled Per page picker (20, 40, 100 or 200) built on the shared select. The bar appears when more than 20 bookmarks match; with a single page only the picker remains. Choosing a size returns to page 1, keeps focus on the picker and becomes the remembered preference; the URL records a size only when it differs from that preference. The trigger is compact (36px, with the 12px label type the toolbar selects use) with a fine pointer and follows the shared 44px, 16px field size on phones and touch devices. Previous and Next keep the 36px button height with a fine pointer and grow to the 44px touch target on phones and touch devices. At 600px and below, the labeled sort button also grows to 44px, matching Refresh and the view switch.
 
 Keep the library's icon actions, mobile Actions disclosure, sort button/menu, grid geometry and density, with the desktop list-row layout described above and the approved selection bar, search text and mobile action label colors defined under Themes. These library rules belong in `style.css`; preserve its unrelated rules. Secondary refinements belong in `secondary.css`, scoped to login/MFA, settings, help, API documentation, the collection hint and the reader notebook. The settings desk and remote backup panel keep their component-specific rules in `frontend/src/features/settings/desk.css` and `backups.css`. The article panel, capture states and reconstructed article use the locally scoped `reader.css`, `reader-state.css` and `reader-article.css`. Never broaden those selectors to generic application controls.
 
@@ -269,7 +271,7 @@ Compact and direct. Primary actions use teal with `--on-accent` text, subtle act
 Use the primary button to start or submit a panel’s main task, or to recover from an empty view. “Create API key” opens the form with the teal accent and its `--on-accent` text in both themes. When it is open, the submit button takes the primary treatment and “Cancel” uses the neutral treatment. Navigation, informational disclosures and alternative actions stay quiet. Destructive confirmations use the danger treatment; quiet discard controls signal danger on hover and keyboard focus. Selection and focus keep their own cues without promoting a control to primary.
 
 ### Chips
-Small rectangular tags use neutral fill, short padding and compact type. Hover or active filter states use the soft accent and teal text. Long labels truncate rather than widening the navigation drawer.
+Small rectangular tags use the small 4px radius, the neutral `control-hover` fill with `control-ink` text, short padding and compact type. Card tags and the sidebar quick-filter tags share this treatment. Hover or active filter states use the soft accent and teal text (sidebar tags add a `focus` border). Active filter chips use the same 4px radius. Long labels truncate rather than widening the navigation drawer. On phones and coarse pointers, card tags keep their compact look but extend their hit area to 44px tall with a transparent block border offset by a matching negative margin; when tags wrap, neighboring rows share the space between them.
 
 ### Segmented control
 
@@ -301,7 +303,7 @@ within 560px or the viewport minus 32px. The centered bottom position respects
 the safe area and moves above the library selection bar.
 
 Informational feedback uses the info icon in `muted`; errors use a stronger treatment: `--toast-bad-bg` fill, a `--toast-bad-line` border, a filled round warning badge and a solid action button with `--toast-bad-on` text. Favorite feedback retains its star, filled
-when added, using `accent` in light mode and `focus` in dark mode. Every toast
+when added, using the `favorite` color in both themes, as on bookmark cards. Every toast
 action uses the same 44px minimum target, 6px radius, `accent-soft` background
 and `accent` foreground (`focus` in dark mode), with `control-hover` on hover
 and a visible `focus` outline. Preserve the existing durations, focus pause,
@@ -323,6 +325,8 @@ Grid bookmark cards use the 18px card radius, white background, a line border an
 Field boundaries use control-line (#7f8a9d) in light mode and #6b778b in dark mode, providing at least 3:1 against their adjacent field surfaces. Quiet separators keep the line token. Fields retain the control radius and (10px 12px) padding. Focus has a (2px) outline and (2px) offset. Search applies its outline around the complete search container. Read-only fields use the surface fill; form errors appear inline in danger text. Bookmark fields validate the server’s UTF-8 size limits before submission and identify the field to correct. Network/session failures give recovery instructions while retaining unsaved work.
 
 Collection name fields show a red message only when the server UTF-8 limit is exceeded.
+
+Text disclosures (bookmark description and notes, session details, backup diagnostics, API docs access) hide the native marker and lead with the authored chevron-right icon at 16px, rotated 90° when open over 160ms (immediate with reduced motion).
 
 Single-choice selectors use the same field boundary and an authored chevron. Their option panels use the active theme's paper, ink, line and accent-soft tokens, a compact radius and a restrained shadow. The current choice is identified by a teal check and selection treatment; focus is visible independently. Collection choices retain their hierarchy, and long lists scroll within the available space. Menus stay reachable within dialogs, the extension popup and phone viewports, with at least 44px option targets on phones. Keyboard and assistive-technology users can identify, open, navigate and dismiss each selector. The extension's tag suggestions follow the same theme-matched menu vocabulary while retaining free-form tag entry.
 
@@ -366,13 +370,13 @@ The Backup & restore panel opens on the schedule, destination, retention and rec
 
 Every destination shares the Pocketmark header, its theme switch and a return to the library. On desktop a flush 280px grouped rail on the `sidebar` token sits below the sticky 64px paper header, which keeps its bottom rule. It scrolls independently on short screens. At 900px and below, the 58px header and Overview breadcrumb give access to the index. The active section has a shareable URL and survives reload and browser history. Returning to the library restores its filters and scroll position.
 
-Use a single page title, styled like the library title (34px at weight 700 on desktop, 26px on phones), with compact 13px navigation and metadata labels. Phone controls have 44px targets and fields use 16px text. Scoped settings styles share the library’s palette, type and brand dimensions. Keyboard navigation moves focus to the destination title.
+Every Settings section, guides and features alike, sits on the same `--desk-canvas` ground with the same workspace padding and column. Use a single page title, styled like the library title (34px at weight 700 on desktop, 26px on phones), with compact 13px navigation and metadata labels. Phone controls have 44px targets and fields use 16px text. Scoped settings styles share the library’s palette, type and brand dimensions. Keyboard navigation moves focus to the destination title.
 
 Password and Account security show sign-in details in rows with a related action at the end of each row. Change password opens a dialog with current, new and confirmation fields, individual visibility controls and live feedback. Password composition suggestions are optional. Account security groups password, authenticator and recovery codes. Authenticator replacement and code regeneration each open their own verification flow. Keep newly issued recovery codes accessible until the owner dismisses them. Protect pending changes and clear credentials on departure.
 
 Sessions groups the current browser separately from other browsers. Show the browser, last activity and recorded sign-in IP on each card. Session details disclose sign-in time, expiry and the raw browser description. Confirm sign-out with the selected browser’s name. Keep refresh and the current browser’s inactivity timeout alongside the list.
 
-API keys shows capacity, the next active key to expire, status filters and a search by name or role. The table displays name, role, last activity, status and actions. Phones use labeled stacked rows. A detail panel groups permissions, expiry, rename, rotation and revocation. The status switch controls access. Revocation becomes available after disabling the key and requires confirmation. Create key offers Reader, Editor, Sync and Full Access with a permissions description and expiry choices. Show a newly issued key once in a copyable, initially masked field.
+API keys shows capacity, the next active key to expire, status filters and a search by name or role. The table displays name, role, last activity, status and actions. Phones use labeled stacked rows. A detail panel groups permissions, expiry, rename, rotation and revocation. The status switch controls access. Revocation becomes available after disabling the key and requires confirmation. Create key offers Reader, Editor, Sync and Full Access with a permissions description and expiry choices. Show a newly issued key once in a copyable, initially masked field. API key surfaces use the shared theme tokens; role badges keep one hue per role: Editor uses the success teal, Full Access the `status-pending` amber, and Sync (green) and Reader (blue) use the only local role hues, declared with light and dark values in `keys.css`.
 
 Entering Settings settles the workspace 12px from the right over 220ms with a light fade, paired with a 180ms navigation fade. Initial loads and section changes remain still; leaving cancels the entrance. Focus and controls update immediately. Reduced motion skips both effects.
 

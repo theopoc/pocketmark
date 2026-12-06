@@ -1,45 +1,34 @@
 /* Key register in the Pocketmark settings workspace. */
 .ak-page {
-  --ak-violet: #0a6d60;
-  --ak-violet-soft: #e2f4f1;
-  --ak-violet-line: #cfeee8;
+  /* Neutral and accent roles come from the shared theme tokens. Only the
+     Sync (green) and Reader (blue) role hues are local; see DESIGN.md. */
+  --ak-violet: var(--success);
+  --ak-violet-soft: var(--accent-soft);
+  --ak-violet-line: color-mix(in srgb, var(--success) 25%, var(--paper));
   --ak-green: #3d6b1a;
   --ak-green-soft: #e6f1d9;
   --ak-green-line: #cfe3b8;
   --ak-blue: #375f9f;
   --ak-blue-soft: #e9effa;
   --ak-blue-line: #cfddf1;
-  --ak-amber: #84521d;
-  --ak-amber-soft: #fbf0df;
-  --ak-amber-line: #edddbd;
-  --ak-surface: #fff;
-  --ak-rule: #e4e8ef;
-  --ak-hair: #eef1f6;
-  --ak-base: #f7f8fb;
-  --ak-meter-on: #0b7a6b;
-  --ak-meter-off: #dde3ec;
-  --ak-sub: #575e6d;
+  --ak-amber: var(--status-pending);
+  --ak-amber-soft: var(--status-pending-soft);
+  --ak-amber-line: color-mix(in srgb, var(--status-pending) 30%, var(--paper));
+  --ak-surface: var(--paper);
+  --ak-rule: var(--line);
+  --ak-hair: var(--control-hover);
+  --ak-base: var(--surface);
+  --ak-meter-on: var(--accent);
+  --ak-meter-off: var(--line);
+  --ak-sub: var(--muted);
 }
 [data-theme="dark"] .ak-page {
-  --ak-violet: #7fe8d9;
-  --ak-violet-soft: #12332f;
-  --ak-violet-line: #2f7a6f;
   --ak-green: #b4e08a;
   --ak-green-soft: #1f3016;
   --ak-green-line: #2f4a22;
   --ak-blue: #b0c7f3;
   --ak-blue-soft: #263246;
   --ak-blue-line: #3b4a62;
-  --ak-amber: #e6c48b;
-  --ak-amber-soft: #382f25;
-  --ak-amber-line: #514536;
-  --ak-surface: #1b212c;
-  --ak-base: #151922;
-  --ak-rule: #323a49;
-  --ak-hair: #262d3a;
-  --ak-meter-on: #7fe8d9;
-  --ak-meter-off: #323a49;
-  --ak-sub: #b4bfce;
 }
 #settings-page #token-list {
   list-style: none;
@@ -747,5 +736,8 @@ button.ak-expiry:focus-visible {
 @media (max-width: 600px) {
   #token-list .ak-head h1 {
     font-size: 26px;
+  }
+  #token-list .ak-head .ak-create {
+    min-height: 44px;
   }
 }
