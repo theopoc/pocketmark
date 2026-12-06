@@ -35,6 +35,8 @@ export default defineConfig({
         "/theme.js",
         "/theme-switch.js",
         "/icon.svg",
+        "/favicon.ico",
+        "/apple-touch-icon.png",
         "/fonts",
         "/manifest.webmanifest",
         "/asset-preview.html",

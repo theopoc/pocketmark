@@ -72,7 +72,8 @@ outside version control.
 For branding changes, inventory and verify initialization, sign-in/MFA,
 library/navigation, settings, API documentation, favicon/installable app, extension
 and README in both themes and desktop/phone layouts where applicable. Verify
-packaged assets and run `python3 scripts/sync_ui_assets.py` to check shared assets.
+packaged assets and run `python3 scripts/sync_ui_assets.py` to check shared assets, including the
+`favicon.ico` and `apple-touch-icon.png` it renders from `icon.svg`.
 
 ## GitHub Actions
 

@@ -65,6 +65,9 @@ jobs:
               - 'internal/webui/static/name-limit.js'
               - 'internal/webui/static/theme-switch.js'
               - 'internal/webui/static/icon.svg'
+              - 'internal/webui/static/favicon.ico'
+              - 'internal/webui/static/apple-touch-icon.png'
+              - 'internal/webui/icons.sha256'
               - 'scripts/sync_ui_assets.py'
               - 'scripts/test_package_extension.py'
             image:
@@ -175,7 +178,7 @@ jobs:
       - name: Shared assets and packaging rules
         run: |
           python3 scripts/sync_ui_assets.py
-          python3 -m unittest discover -s scripts -p 'test_package_extension.py' -v
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Package
         run: python3 extension/package.py "$RUNNER_TEMP/pocketmark-extension.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
