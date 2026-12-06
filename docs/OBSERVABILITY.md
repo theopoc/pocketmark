@@ -15,7 +15,7 @@ record before exiting. [Logging conventions](LOGGING.md) define the severity lev
 and how failures get their messages.
 Events include `server_started`, `server_stopped`, `process_failed` (FATAL),
 `http_request`, `capture_finished`, `capture_queue_failed`, `backup_finished`,
-`backup_probe_failed`, `backup_notification_failed`, `ai_tag_queue_unavailable`,
+`backup_probe_failed`, `backup_probe_cleanup_failed`, `backup_notification_failed`, `ai_tag_queue_unavailable`,
 `ai_tag_bookmark_skipped`, `ai_tag_paused`, `worker_panic` and `trace_export_failed`. Startup
 configuration errors, including tracing settings, are reported once by
 `process_failed`.

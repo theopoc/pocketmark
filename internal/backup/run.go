@@ -283,6 +283,26 @@ func (r Runner) upload(ctx, jctx context.Context, j Job, journal Journal, p *pro
 	if e = p.stageAt("prepare", "snapshot"); e != nil {
 		return e
 	}
+	// Check the destination before taking the snapshot, so an unreachable
+	// bucket or a missing write or read permission fails before any archive
+	// is built. A permanent refusal to delete only affects retention, which
+	// runs after the copy is verified, so it does not stop the backup
+	// (ADR 0001); a temporary failure still fails or retries the run.
+	if op, e := probe(ctx, remote, j.Config.Prefix); e != nil {
+		code, status, temporary := Diagnosis(e)
+		if op != "DeleteObject" || temporary || ctx.Err() != nil {
+			p.operation = op
+			return e
+		}
+		attrs := []any{"backup_id", j.ID, "attempt", j.Attempt, "operation", op, "error_code", code, "http_status", status}
+		extra := observability.ErrorAttrs(e)
+		for i := 0; i+1 < len(extra); i += 2 {
+			if key := extra[i].(string); key != "error_code" && key != "operation" {
+				attrs = append(attrs, key, extra[i+1])
+			}
+		}
+		observability.Log(jctx, slog.LevelWarn, "backup_probe_cleanup_failed", "Backup destination check could not delete its probe object, which stays under the prefix: "+Reason(e), attrs...)
+	}
 	f, e := r.TempFile(".backup-*.age")
 	if e != nil {
 		return e
