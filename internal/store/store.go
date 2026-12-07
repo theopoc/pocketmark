@@ -429,7 +429,8 @@ func (s *Store) Next(ctx context.Context) (Link, error) {
 	if err != nil {
 		return Link{}, err
 	}
-	defer tx.Rollback()
+	// After Commit, Rollback is a no-op; before it, the claim is discarded.
+	defer func() { _ = tx.Rollback() }()
 	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock($1)", captureClaimLock); err != nil {
 		return Link{}, err
 	}

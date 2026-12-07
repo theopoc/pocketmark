@@ -154,7 +154,7 @@ INSERT INTO links(url,title,created_at,updated_at) VALUES('https://legacy.exampl
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	t.Cleanup(func() { _ = s.Close() })
 	if _, err = s.db.Exec("UPDATE links SET capture_until=now()-interval '1 second' WHERE status='processing'"); err != nil {
 		t.Fatal(err)
 	}
