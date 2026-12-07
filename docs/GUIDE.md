@@ -131,6 +131,7 @@ Pause keeps the connection and work queue. A quota interruption preserves progre
 | `POCKETMARK_RATE_BURST` | `100` | Per-client HTTP burst capacity (1–10000). Zero and invalid values prevent startup. |
 | `POCKETMARK_SECURE_COOKIE` | `false` | Set `true` for HTTPS session cookies; an HTTPS origin enables this automatically. |
 | `POCKETMARK_CAPTURE` / `-no-capture` | Capture enabled | Set the environment variable to `false`, or pass the flag, to disable capture. |
+| `POCKETMARK_CAPTURE_WORKERS` | `2` | Concurrent background captures (1–3). Each holds a few MiB of page and image buffers; at most one capture per URL host runs at once. Use `1` for the smallest memory footprint. Invalid values prevent startup. |
 | `GOMEMLIMIT` | `32MiB` | Soft Go runtime memory budget; PostgreSQL memory and total process RSS are outside this budget. |
 
 Explicit flags override their environment defaults. For access through an HTTPS reverse proxy, configure `POCKETMARK_ORIGIN` to the exact public origin. Forward requests to the HTTP listener; browser mutation requests are checked against the configured origin. The app does not terminate TLS itself.

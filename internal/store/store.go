@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -28,6 +29,7 @@ type Store struct {
 	db          *sql.DB
 	directory   string
 	databaseURL string
+	claimMu     sync.Mutex
 }
 type Link struct {
 	metadata         metadataSource
@@ -411,21 +413,47 @@ func (s *Store) Queue(ctx context.Context, id int64) error {
 	r, e := s.db.ExecContext(ctx, "UPDATE links SET status='pending',error='' WHERE id=$1 AND status<>'processing' AND url NOT LIKE 'pocketmark-file:%'", id)
 	return affected(r, e)
 }
+
+// captureClaimLock serializes capture reservations across processes, so two
+// workers cannot both see a host as idle and claim it at the same time.
+const captureClaimLock = 1678904022
+
+// Next reserves the oldest queued capture whose host has no running capture, so
+// concurrent workers spread over sites instead of bursting requests at one.
+// It returns sql.ErrNoRows when nothing is claimable.
 func (s *Store) Next(ctx context.Context) (Link, error) {
-	// Expired reservations can be reclaimed after a worker disappears.
-	// Incrementing the attempt fences an earlier worker that finishes late.
+	// One waiter per process: other workers queue here, not on pooled connections.
+	s.claimMu.Lock()
+	defer s.claimMu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Link{}, err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock($1)", captureClaimLock); err != nil {
+		return Link{}, err
+	}
+	// Expired reservations can be reclaimed after a worker disappears and do not
+	// keep their host busy. Incrementing the attempt fences an earlier worker that
+	// finishes late. statement_timestamp(), unlike now(), starts after the lock
+	// wait, so waiting neither shortens the lease nor ages the expiry checks.
 	var l Link
 	var tags string
-	err := s.db.QueryRowContext(ctx, `UPDATE links SET status='processing', capture_until=now()+interval '2 minutes',capture_attempt=capture_attempt+1
-WHERE id=(SELECT id FROM links WHERE (status='pending' OR (status='processing' AND capture_until <= now()))
-AND url NOT LIKE 'pocketmark-file:%' ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
+	err = tx.QueryRowContext(ctx, `UPDATE links SET status='processing', capture_until=statement_timestamp()+interval '2 minutes',capture_attempt=capture_attempt+1
+WHERE id=(SELECT id FROM links c WHERE (status='pending' OR (status='processing' AND capture_until <= statement_timestamp()))
+AND url NOT LIKE 'pocketmark-file:%'
+AND capture_host(url) <> ALL(ARRAY(SELECT capture_host(url) FROM links WHERE status='processing' AND capture_until > statement_timestamp()))
+ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
 RETURNING id,url,title,description,notes,collection_id,tags,favorite,read,status,error,archive IS NOT NULL,created_at,updated_at,capture_attempt`).
 		Scan(&l.ID, &l.URL, &l.Title, &l.Description, &l.Notes, &l.CollectionID, &tags, &l.Favorite, &l.Read, &l.Status, &l.Error, &l.ArchiveAvailable, &l.CreatedAt, &l.UpdatedAt, &l.captureAttempt)
-	l.Type = "url"
-	if err == nil {
-		err = json.Unmarshal([]byte(tags), &l.Tags)
+	if err != nil {
+		return Link{}, err
 	}
-	return l, err
+	l.Type = "url"
+	if err = json.Unmarshal([]byte(tags), &l.Tags); err != nil {
+		return Link{}, err
+	}
+	return l, tx.Commit()
 }
 func (s *Store) Finish(ctx context.Context, l Link, captured capture.Result, fetchErr error) error {
 	if fetchErr != nil {

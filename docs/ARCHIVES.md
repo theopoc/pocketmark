@@ -16,6 +16,9 @@ eight seconds and 2 MiB on image downloads. The illustrated HTML must fit in
 2 MiB, with up to 64 additional bytes for a charset declaration when the source
 specifies its encoding in the HTTP headers. A missing image leaves the original
 accessible. Existing bookmarks acquire these images on recapture.
+Up to `POCKETMARK_CAPTURE_WORKERS` captures (default 2, at most 3) run at once,
+at most one per URL host, so a large import of one site stays polite. Each
+fetch ends within 90 seconds, inside its two-minute reservation.
 This server capture is separate from the browser extension's
 attachments: a failed automatic capture does not remove successful HTML, image
 or PDF uploads.

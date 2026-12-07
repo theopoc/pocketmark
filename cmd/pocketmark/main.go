@@ -19,6 +19,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -143,6 +144,11 @@ func run() (runErr error) {
 	if err != nil {
 		return fault.New("configuration", "invalid_rate_burst", "POCKETMARK_RATE_BURST must be an integer")
 	}
+	operation = "config.capture_workers"
+	workers, err := captureWorkers(os.Getenv("POCKETMARK_CAPTURE_WORKERS"))
+	if err != nil {
+		return err
+	}
 	operation = "config.tracing"
 	traceConfig, err := observability.TraceConfigFromEnv()
 	if err != nil {
@@ -234,10 +240,16 @@ func run() (runErr error) {
 	}()
 	done := make(chan struct{})
 	if !*noCapture {
-		go func() { defer close(done); worker(ctx, s, observer) }()
+		var captures sync.WaitGroup
+		for range workers {
+			captures.Go(func() { worker(ctx, s, observer) })
+		}
+		go func() { captures.Wait(); close(done) }()
 	} else {
 		close(done)
 	}
+	// Workers must stop before the deferred store close, on every return path.
+	defer func() { stop(); <-done }()
 	handler := server.New(s, token, origin, os.Getenv("POCKETMARK_SECURE_COOKIE") == "true" || strings.HasPrefix(origin, "https://"), observer)
 	operation = "config.rate_limit"
 	if e = handler.SetRateLimit(rate, burst); e != nil {
@@ -265,7 +277,7 @@ func run() (runErr error) {
 	srv := &http.Server{Addr: *addr, Handler: handler, ErrorLog: observability.HTTPErrorLog(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 * 1024}
 	errCh := make(chan error, 1)
 	go func() {
-		observability.Log(ctx, slog.LevelInfo, "server_started", "Pocketmark listening on "+*addr, "listen", *addr, "capture_enabled", !*noCapture, "otel_enabled", traceConfig.Enabled)
+		observability.Log(ctx, slog.LevelInfo, "server_started", "Pocketmark listening on "+*addr, "listen", *addr, "capture_enabled", !*noCapture, "capture_workers", workers, "otel_enabled", traceConfig.Enabled)
 		errCh <- srv.ListenAndServe()
 	}()
 	select {
@@ -304,6 +316,29 @@ func env(key, fallback string) string {
 	}
 	return fallback
 }
+
+// maxCaptureWorkers leaves one of the four pooled connections (store.Open) to
+// HTTP and other workers while every capture commits; each capture also holds
+// up to a few MiB of page, image and reader buffers.
+const maxCaptureWorkers = 3
+
+// captureDeadline bounds one fetch well inside the two-minute reservation that
+// Store.Next grants, leaving time to commit the result.
+const captureDeadline = 90 * time.Second
+
+// captureWorkers parses POCKETMARK_CAPTURE_WORKERS; captures mostly wait on the
+// network, so two workers roughly double throughput for a small memory cost.
+func captureWorkers(raw string) (int, error) {
+	if raw == "" {
+		return 2, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 || n > maxCaptureWorkers {
+		return 0, fault.New("configuration", "invalid_capture_workers", fmt.Sprintf("POCKETMARK_CAPTURE_WORKERS must be an integer from 1 to %d", maxCaptureWorkers))
+	}
+	return n, nil
+}
+
 func worker(ctx context.Context, s *store.Store, observer *observability.Observer) {
 	captureWorker(ctx, s, observer, capture.Fetch)
 }
@@ -350,7 +385,10 @@ func captureWorker(ctx context.Context, s *store.Store, observer *observability.
 		var fetchErr error
 		panicked := observer.Recover(captureCtx, observability.WorkerCapture, func() error {
 			var result capture.Result
-			result, fetchErr = fetch(captureCtx, l.URL)
+			// End the fetch inside the reservation, so its host stays busy until done.
+			fetchCtx, cancel := context.WithTimeout(captureCtx, captureDeadline)
+			result, fetchErr = fetch(fetchCtx, l.URL)
+			cancel()
 			if ctx.Err() != nil {
 				return nil
 			} // processing jobs are recovered at the next start.
