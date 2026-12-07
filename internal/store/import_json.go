@@ -171,7 +171,7 @@ func (s *Store) Import(ctx context.Context, r io.Reader) (ImportResult, error) {
 		if e != nil {
 			return e
 		}
-		id, e := insertLink(ctx, tx, l, true)
+		id, e := insertLink(ctx, tx, l, insertImport)
 		if e != nil {
 			if errors.Is(e, sql.ErrNoRows) {
 				result.Skipped++

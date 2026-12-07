@@ -10,12 +10,14 @@ import (
 
 // QueueStats reads the backlog of the durable queues in one statement: jobs not
 // yet finished (waiting or in progress) and the age of the oldest one.
-//   - capture: links_capture_queue holds only unfinished captures.
+//   - capture: links_capture_queue holds only unfinished captures. A delayed
+//     automatic retry counts as pending, but ages only once it is due.
 //   - ai_tag: ai_tag_jobs holds only queued or leased jobs and is drained.
 //   - backup: backup_runs is pruned to a few dozen rows.
 func (s *Store) QueueStats(ctx context.Context) ([]observability.QueueStat, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT 'capture',count(*),coalesce(extract(epoch FROM now()-min(capture_queued)),0)::float8
+SELECT 'capture',count(*),coalesce(extract(epoch FROM now()-min(greatest(capture_queued,capture_not_before))
+  FILTER (WHERE capture_not_before IS NULL OR capture_not_before<=now())),0)::float8
 FROM links WHERE status IN ('pending','processing')
 UNION ALL
 SELECT 'ai_tag',count(*),coalesce(extract(epoch FROM now()-min(queued)),0)::float8 FROM ai_tag_jobs

@@ -62,7 +62,7 @@ func TestXBELURLEditPreservesPersonalDataAndFiles(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = s.db.Exec(`UPDATE links SET content='Original text',archive=$1,status='ready' WHERE id=$2`, []byte("<p>Original text</p>"), id); e != nil {
+	if _, e = s.db.Exec(`UPDATE links SET content='Original text',archive=$1,status='ready',capture_retries=2,capture_not_before=now()+interval '1 hour' WHERE id=$2`, []byte("<p>Original text</p>"), id); e != nil {
 		t.Fatal(e)
 	}
 	annotationID, e := s.SaveAnnotation(ctx, id, 0, Annotation{Quote: "Original", Start: 0, End: 8, Note: "Keep this"})
@@ -100,6 +100,10 @@ func TestXBELURLEditPreservesPersonalDataAndFiles(t *testing.T) {
 	}
 	if l.Content != "" || l.ArchiveAvailable || l.Status != "pending" {
 		t.Fatalf("stale capture retained %+v", l)
+	}
+	// A synced URL change is bulk work and starts a fresh retry budget.
+	if c := readCaptureState(t, s, id); c.priority != capturePriorityBulk || c.retries != 0 || c.delayed {
+		t.Fatalf("synced URL change capture state: %+v", c)
 	}
 	annotations, e := s.Annotations(ctx, id)
 	if e != nil || len(annotations) != 1 || annotations[0].ID != annotationID || !annotations[0].Stale {

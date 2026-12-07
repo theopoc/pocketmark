@@ -18,7 +18,13 @@ specifies its encoding in the HTTP headers. A missing image leaves the original
 accessible. Existing bookmarks acquire these images on recapture.
 Up to `POCKETMARK_CAPTURE_WORKERS` captures (default 2, at most 3) run at once,
 at most one per URL host, so a large import of one site stays polite. Each
-fetch ends within 90 seconds, inside its two-minute reservation.
+fetch ends within 90 seconds, inside its two-minute reservation. Bookmarks the
+owner saves, edits or retries individually are captured before imports,
+Floccus/XBEL sync and bulk recapture. Transient failures (timeouts, refused or
+dropped connections, temporary DNS errors, HTTP 408, 425, 429 and 5xx gateway
+or availability errors) are retried automatically after 1, 5, 30 and 120
+minutes before the bookmark is marked failed; other failures fail at once. A
+manual retry or URL change starts over immediately.
 This server capture is separate from the browser extension's
 attachments: a failed automatic capture does not remove successful HTML, image
 or PDF uploads.
