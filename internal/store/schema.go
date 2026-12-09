@@ -34,6 +34,12 @@ var captureQueueSchema string
 //go:embed migrations/009_ai_tag_prompt.sql
 var aiTagPromptSchema string
 
+//go:embed migrations/010_capture_host.sql
+var captureHostSchema string
+
+//go:embed migrations/011_capture_scheduling.sql
+var captureSchedulingSchema string
+
 func (s *Store) initializeSchema(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -123,7 +129,23 @@ func (s *Store) initializeSchema(ctx context.Context) error {
 		if _, err = tx.ExecContext(ctx, "INSERT INTO pocketmark_migrations VALUES(9)"); err != nil {
 			return err
 		}
+		fallthrough
 	case 9:
+		if _, err = tx.ExecContext(ctx, captureHostSchema); err != nil {
+			return fault.Cause("database", "migrate_capture_host", "PostgreSQL schema step failed: migrate capture host", err)
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO pocketmark_migrations VALUES(10)"); err != nil {
+			return err
+		}
+		fallthrough
+	case 10:
+		if _, err = tx.ExecContext(ctx, captureSchedulingSchema); err != nil {
+			return fault.Cause("database", "migrate_capture_scheduling", "PostgreSQL schema step failed: migrate capture scheduling", err)
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO pocketmark_migrations VALUES(11)"); err != nil {
+			return err
+		}
+	case 11:
 	default:
 		return fault.New("database", "schema_version_unsupported", fmt.Sprintf("database schema version %d is newer than this Pocketmark; upgrade Pocketmark", version))
 	}

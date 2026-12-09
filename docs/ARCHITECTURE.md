@@ -6,7 +6,7 @@ Pocketmark keeps one Go process, PostgreSQL and an embedded React + shadcn/ui in
 
 | Module | Owns | Main test surface |
 | --- | --- | --- |
-| `cmd/pocketmark/` | Configuration, lifecycle and the bounded capture worker. | Store queue/recovery tests. |
+| `cmd/pocketmark/` | Configuration, lifecycle and the bounded capture worker pool (`POCKETMARK_CAPTURE_WORKERS`; the store claims at most one running capture per host). | Store queue/recovery tests. |
 | `internal/aitagging/` | AI tagging settings rules for the selected AI tagging provider, the settings lock, cancellation of in-flight requests, and the worker that classifies queued bookmarks. | Settings and worker tests through its interface with fake providers and disposable stores. |
 | `internal/backup/` | Backup configuration, cron and IANA times, encryption, the S3-compatible remote seam and each backup run: snapshot, encryption, upload, read-back verification, retention and retry against the store’s backup journal. | DST, environment precedence and integrity tests; backup runs against an in-memory remote and a disposable journal; remote recovery tests through the S3 adapter. |
 | `internal/capture/` | Network filtering, pinned DNS, redirects, extraction and bounded passive snapshots. | Capture, layout and offline tests. |

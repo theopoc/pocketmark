@@ -49,6 +49,10 @@ Rejected HTTP responses include `error_kind:"http"`, numeric `http_status` and
 A 403 alone does not identify an anti-bot challenge; it reports the site's refusal.
 For sites requiring browser JavaScript or sign-in, capture the page in the browser
 with the extension instead of retrying the automatic server capture.
+Transient failures (timeouts, refused or dropped connections, temporary DNS
+failures, HTTP 408, 425, 429, 500, 502, 503, 504) are retried automatically after
+1, 5, 30 and 120 minutes; each attempt still logs `capture_finished` with outcome
+`failed`, and the link stays pending with the last error until the final attempt.
 
 Logs, metrics and spans exclude raw paths, query strings, bookmark URLs, headers,
 cookies, passwords, request/response bodies, capture content and panic values.
@@ -141,7 +145,7 @@ scrape_configs:
 | `pocketmark_go_goroutines` | Current Go goroutines. |
 | `pocketmark_backup_metrics_up` | `1` when this scrape read the [backup metrics](#scheduled-backup-signals) from PostgreSQL, `0` when that read failed or took longer than 2 seconds. |
 | `pocketmark_queue_pending` | Unfinished jobs (waiting or in progress) by `queue`: `capture`, `ai_tag`, `backup`. |
-| `pocketmark_queue_oldest_age_seconds` | Age of the oldest unfinished job by `queue`; `0` when the queue is empty. |
+| `pocketmark_queue_oldest_age_seconds` | Age of the oldest unfinished job by `queue`; `0` when the queue is empty. A capture waiting for an automatic retry ages only from when the retry is due. |
 | `pocketmark_queue_metrics_up` | `1` when this scrape read the queue gauges from PostgreSQL, `0` when the read failed or timed out (2 seconds at most). |
 | `pocketmark_worker_last_activity_timestamp_seconds` | Unix time a background loop last finished an iteration without a queue error, by `worker`. |
 

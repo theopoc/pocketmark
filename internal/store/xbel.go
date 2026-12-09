@@ -357,13 +357,14 @@ func replaceXBELTree(ctx context.Context, tx *sql.Tx, root *xbelNode) error {
 					e = tx.QueryRowContext(ctx, "SELECT id FROM links WHERE url_digest(url)=url_digest($1) AND url=$1", l.URL).Scan(&lid)
 				}
 				if e == sql.ErrNoRows {
-					lid, e = Insert(ctx, tx, l)
+					lid, e = insertLink(ctx, tx, l, insertSync)
 				} else if e == nil {
 					var args sqlArgs
 					set := metadataWrite{source: l.metadata, title: l.Title, description: l.Description, keepDescription: !child.HasDescription}.assignments(&args)
 					u := args.add(l.URL)
 					_, e = tx.ExecContext(ctx, `UPDATE links SET `+set+`,collection_id=`+args.add(parent)+`,updated_at=`+args.add(now)+`,
 status=CASE WHEN url<>`+u+` THEN 'pending' ELSE status END,error=CASE WHEN url<>`+u+` THEN '' ELSE error END,
+capture_priority=CASE WHEN url<>`+u+` THEN `+strconv.Itoa(capturePriorityBulk)+` ELSE capture_priority END,
 content=CASE WHEN url<>`+u+` THEN '' ELSE content END,archive=CASE WHEN url<>`+u+` THEN NULL ELSE archive END,
 reader_archive=CASE WHEN url<>`+u+` THEN NULL ELSE reader_archive END,url=`+u+` WHERE id=`+args.add(lid), args...)
 				}
