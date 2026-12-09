@@ -108,7 +108,7 @@ summary { cursor: pointer; font-size: 11px; color: var(--muted); }
 #selected-tags:empty { margin: 0; }
 #selected-tags li { display: flex; align-items: center; gap: 3px; min-inline-size: 0; max-inline-size: 100%; padding-left: 8px; border: 1px solid var(--control); border-radius: 4px; background: var(--surface); }
 .tag-name { min-inline-size: 0; overflow-wrap: anywhere; padding-block: 3px; font-size: 12px; }
-#selected-tags button { display: grid; place-items: center; flex: none; inline-size: 28px; block-size: 28px; min-block-size: 28px; padding: 4px; border: 0; border-radius: 3px; color: var(--muted); background: transparent; }
+#selected-tags button { display: grid; place-items: center; flex: none; inline-size: 28px; block-size: 28px; min-block-size: 28px; padding: 4px; border: 0; border-radius: 4px; color: var(--muted); background: transparent; }
 #selected-tags button:hover { background: var(--accent-soft); color: var(--ink); }
 #selected-tags svg { inline-size: 14px; block-size: 14px; }
 .collection-create { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }

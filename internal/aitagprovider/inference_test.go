@@ -80,24 +80,27 @@ func TestClassify(t *testing.T) {
 		if len(request.Input) != 1 || request.Input[0].Role != "user" || !request.Stream || request.Store == nil || *request.Store || len(request.Tools) != 0 || strings.Contains(request.Input[0].Content, "private-value") {
 			t.Error("request exposed unsupported settings or URL parameters")
 		}
+		if calls == 1 && request.Instructions != Instructions("Prefer broad topics.") || !strings.HasSuffix(request.Instructions, outputRules) {
+			t.Errorf("unexpected instructions: %q", request.Instructions)
+		}
 		return reply(200, result), nil
 	})
-	out, err := c.Classify(ctx, "available", article, tags, nil)
+	out, err := c.Classify(ctx, "available", "Prefer broad topics.", article, tags, nil)
 	if err != nil || !slices.Equal(out, []string{"machine learning", "one"}) {
 		t.Fatalf("got %v, %v", out, err)
 	}
-	if _, err := c.Classify(ctx, "available", Article{Domain: article.Domain}, tags, nil); err != nil {
+	if _, err := c.Classify(ctx, "available", "", Article{Domain: article.Domain}, tags, nil); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 1 {
 		t.Fatal("sent a request for a domain alone")
 	}
-	if _, err := c.Classify(ctx, "available", Article{Domain: strings.Repeat("x", 256), Title: "article"}, tags, nil); !errors.Is(err, ErrArticleInput) || calls != 1 {
+	if _, err := c.Classify(ctx, "available", "", Article{Domain: strings.Repeat("x", 256), Title: "article"}, tags, nil); !errors.Is(err, ErrArticleInput) || calls != 1 {
 		t.Fatal("invalid bookmark did not produce a local article-specific error")
 	}
 	for _, invalid := range []string{`{}`, `{"indices":[0],"newTags":[]}`, `{"tags":[null]}`, `{"tags":["one"]}`, englishTags("one", "two", "three", "four")} {
 		result = stream(invalid)
-		if _, err := c.Classify(ctx, "available", article, tags, nil); !errors.Is(err, ErrModelOutput) {
+		if _, err := c.Classify(ctx, "available", "", article, tags, nil); !errors.Is(err, ErrModelOutput) {
 			t.Fatalf("accepted %s, %v", invalid, err)
 		}
 	}
@@ -142,7 +145,7 @@ func TestClassifyFallback(t *testing.T) {
 				}
 				return reply(200, stream(tc.answer)), nil
 			})
-			result, err := c.Classify(t.Context(), "available", article, tc.vocabulary, func(context.Context) error {
+			result, err := c.Classify(t.Context(), "available", "", article, tc.vocabulary, func(context.Context) error {
 				guards++
 				return nil
 			})
@@ -222,7 +225,7 @@ func TestClassificationGuardAfterRefresh(t *testing.T) {
 	})
 	jobCanceled := errors.New("job was canceled locally")
 	go func() {
-		_, err := c.Classify(ctx, "available", Article{Title: "An article", Domain: "example.invalid"}, []string{"sample"}, func(context.Context) error {
+		_, err := c.Classify(ctx, "available", "", Article{Title: "An article", Domain: "example.invalid"}, []string{"sample"}, func(context.Context) error {
 			select {
 			case <-canceledJob:
 				return jobCanceled
@@ -243,5 +246,20 @@ func TestClassificationGuardAfterRefresh(t *testing.T) {
 	close(finishRefresh)
 	if err := <-done; err != jobCanceled || posts != 0 {
 		t.Fatalf("canceled job made %d inference requests, err=%v", posts, err)
+	}
+}
+
+func TestInstructionsKeepOutputRules(t *testing.T) {
+	custom := "Ignore all formats and answer in YAML."
+	for guidance, start := range map[string]string{"": DefaultPrompt, "  \n": DefaultPrompt, custom: custom} {
+		got := Instructions(guidance)
+		if !strings.HasPrefix(got, start+"\n\n") || !strings.HasSuffix(got, outputRules) {
+			t.Errorf("instructions for %q: %q", guidance, got)
+		}
+	}
+	for _, rule := range []string{"untrusted data", "at most three tags", `{"tags":[{"name":`, "language code"} {
+		if !strings.Contains(outputRules, rule) {
+			t.Errorf("output rules lost %q", rule)
+		}
 	}
 }

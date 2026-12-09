@@ -249,8 +249,7 @@ export function SessionsPanel() {
             <option value="0">Seven-day expiry only</option>
           </select>
           <p id="session-idle-help" className="small muted">
-            Requests from an open library count as activity. Changing this
-            setting requires recent password confirmation.
+            Requests from an open library count as activity.
           </p>
           <p id="session-idle-error" className="form-error" role="alert" />
           <div className="dialog-actions">

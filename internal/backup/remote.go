@@ -89,15 +89,22 @@ func (r *Remote) Delete(ctx context.Context, key, version string) error {
 // Probe writes, reads back and deletes a random object under the configured
 // prefix. It returns the S3 operation that failed.
 func (r *Remote) Probe(ctx context.Context) (string, error) {
+	return probe(ctx, r, r.config.Prefix)
+}
+
+// probe checks that store accepts every operation a backup run needs: it
+// writes, reads back and deletes a random object under prefix. It returns
+// the operation that failed.
+func probe(ctx context.Context, store ObjectStore, prefix string) (string, error) {
 	var seed [16]byte
 	rand.Read(seed[:])
-	key := r.config.Prefix + "/.probe/" + hex.EncodeToString(seed[:])
-	version, e := r.Put(ctx, key, bytes.NewReader(seed[:]), 16)
+	key := prefix + "/.probe/" + hex.EncodeToString(seed[:])
+	version, e := store.Put(ctx, key, bytes.NewReader(seed[:]), 16)
 	if e != nil {
 		return "PutObject", e
 	}
 	get := func() error {
-		f, e := r.Open(ctx, key, version)
+		f, e := store.Open(ctx, key, version)
 		if e != nil {
 			return e
 		}
@@ -108,7 +115,11 @@ func (r *Remote) Probe(ctx context.Context) (string, error) {
 		}
 		return e
 	}()
-	del := r.Delete(ctx, key, version)
+	// Remove the probe even when the backup window ends or the run is
+	// cancelled during the read.
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	del := store.Delete(cleanup, key, version)
 	if get != nil {
 		return "GetObject", get
 	}

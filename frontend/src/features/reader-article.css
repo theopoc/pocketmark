@@ -96,7 +96,7 @@
   margin-inline: auto;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
   cursor: zoom-in;
 }
@@ -120,7 +120,7 @@
 #reader-rich-article .reader-article-code {
   margin-block: 1em;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   overflow: hidden;
   background: var(--surface);
 }
@@ -144,7 +144,7 @@
   padding: 5px 8px;
   min-height: 34px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 4px;
   background: transparent;
   color: var(--control-ink);
   font: 550 12px var(--font-ui);

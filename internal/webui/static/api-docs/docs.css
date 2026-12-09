@@ -1,6 +1,7 @@
 .docs-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 32px; border-bottom: 1px solid var(--line); }
 .docs-main { max-width: 1200px; padding: 32px; margin-inline: auto; }
 .docs-intro { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.docs-intro h1 { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.8px; }
 .docs-intro p { margin-bottom: 0; }
 .docs-access { border-block: 1px solid var(--line); padding: 20px 0; margin-bottom: 24px; }
 .docs-access h2 { display: inline; font-size: 15px; margin: 0; }
@@ -63,11 +64,25 @@
 .api-docs .swagger-ui .highlight-code .microlight { background: var(--surface) !important; color: var(--ink) !important; }
 .api-docs .swagger-ui .highlight-code .microlight:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .api-docs .swagger-ui .opblock .opblock-summary-method { text-shadow: none; }
-.api-docs .swagger-ui .opblock.opblock-get .opblock-summary-method { background: #245e9b; }
-.api-docs .swagger-ui .opblock.opblock-post .opblock-summary-method { background: #0a6d60; }
-.api-docs .swagger-ui .opblock.opblock-post { border-color: #0a6d60; background: color-mix(in srgb, #0a6d60 8%, transparent); }
-.api-docs .swagger-ui .opblock.opblock-put .opblock-summary-method { background: #875412; }
-.api-docs .swagger-ui .opblock.opblock-delete .opblock-summary-method { background: #b42318; }
+/* Method badges keep fixed, white-labelled hues in both themes; every operation
+   frame, tint and active tab derives from them and the theme tokens instead of
+   Swagger's defaults. */
+.api-docs {
+  --method-get: #245e9b;
+  --method-post: #0a6d60;
+  --method-put: #875412;
+  --method-delete: #b42318;
+  --method-other: #5f6b7d;
+}
+.api-docs .swagger-ui .opblock { --method: var(--method-other); }
+.api-docs .swagger-ui .opblock.opblock-get { --method: var(--method-get); }
+.api-docs .swagger-ui .opblock.opblock-post { --method: var(--method-post); }
+.api-docs .swagger-ui .opblock.opblock-put { --method: var(--method-put); }
+.api-docs .swagger-ui .opblock.opblock-delete { --method: var(--method-delete); }
+.api-docs .swagger-ui .opblock[class*="opblock-"] { border-color: color-mix(in srgb, var(--method) 45%, var(--line)); background: color-mix(in srgb, var(--method) 6%, var(--paper)); }
+.api-docs .swagger-ui .opblock[class*="opblock-"] .opblock-summary { border-color: color-mix(in srgb, var(--method) 45%, var(--line)); }
+.api-docs .swagger-ui .opblock[class*="opblock-"] .opblock-summary-method { background: var(--method); color: #fff; }
+.api-docs .swagger-ui .opblock[class*="opblock-"] .tab-header .tab-item.active h4 span::after { background: var(--accent); }
 /* Generated controls keep the shared field/button identity without restyling code. */
 .api-docs .swagger-ui .app-select-trigger,
 .api-docs .swagger-ui input:not([type="checkbox"]):not([type="radio"]),
@@ -123,6 +138,7 @@
   .docs-header .reader-actions { width: 100%; justify-content: space-between; }
   .docs-main { padding: 24px 16px; }
   .docs-intro { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .docs-intro h1 { font-size: 26px; }
   .api-docs .swagger-ui .opblock-summary { flex-wrap: wrap; gap: 4px; }
   .api-docs .swagger-ui .opblock-summary-description { flex-basis: 100%; }
   .api-docs .swagger-ui .opblock-summary-path { max-width: 100%; font-size: 12px; }

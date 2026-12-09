@@ -131,7 +131,7 @@ func (t *Tagging) runJob(ctx context.Context, captureEnabled bool, claimed *stor
 	var fallback []string
 	for {
 		call, end := context.WithTimeout(work, 60*time.Second)
-		tags, err := model.Classify(call, job.Model, article, job.Tags, beforeSend)
+		tags, err := model.Classify(call, job.Model, job.Prompt, article, job.Tags, beforeSend)
 		end()
 		switch {
 		case work.Err() != nil:

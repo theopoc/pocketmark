@@ -1,6 +1,6 @@
 # Personal feature coverage
 
-This implementation uses a Go server and PostgreSQL for storage and search. The owner can enable [AI tagging](GUIDE.md#ai-tagging) with a personal ChatGPT plan or an Anthropic API key. Collaboration, public sharing, SSO/OIDC, RSS and recurring captures remain outside the project scope.
+This implementation uses a Go server and PostgreSQL for storage and search. The owner can enable [AI tagging](GUIDE.md#ai-tagging) with a personal ChatGPT plan or an Anthropic API key, and adjust the instructions that guide tag choice. Collaboration, public sharing, SSO/OIDC, RSS and recurring captures remain outside the project scope.
 
 | Feature | Implementation and limits |
 | --- | --- |
@@ -18,7 +18,7 @@ This implementation uses a Go server and PostgreSQL for storage and search. The 
 | Screenshot | The Chrome extension captures the visible area or a full page as PNG. Full-page output is bounded to 16 megapixels and 16,384 pixels per axis, including Retina pixel density. |
 | PDF | The Chrome extension generates and uploads PDF from the current rendered page, using a bounded stream. Other browsers can use Print → Save as PDF followed by upload. No server PDF renderer. |
 | Personal authentication | One account with mandatory password (PBKDF2-SHA256, 600,000 iterations) and TOTP or a single-use recovery code. Local QR enrollment; seven-day revocable cookie with configurable inactivity expiry. Anyone who can reach an eligible empty instance can create the account. Finish account and MFA setup before exposure. For existing libraries, see [local account recovery](API.md#existing-installations-and-account-recovery). API keys remain separate. |
-| API keys | Up to 32 named keys, revealed once, stored hashed, individually revocable. Reader, Editor, Sync and Full Access roles, optional expiry and rotation. Account/key/session management and full backups require the owner; sensitive browser actions require recent password confirmation. |
+| API keys | Up to 32 named keys, revealed once, stored hashed, individually revocable. Reader, Editor, Sync and Full Access roles, optional expiry and rotation. Account/key/session management and full backups require the owner; changing the username or password requires the current password. |
 | Backup | Owner-only local ZIP download, or manual and cron-scheduled encrypted backups to S3/Garage with full remote verification, age-based retention and optional Telegram failure alerts. Includes archives, attachments, annotations and credential hashes; preserve the private `server-secret` separately. Follow the [backup and restore guide](GUIDE.md#scheduled-remote-backups). |
 | Mobile web | Responsive installable manifest, minimal static-only service worker, share target. Installation/share support depends on browser/OS. Private pages and API data are never cached by the service worker. |
 | Floccus | WebDAV/XBEL; previously verified with Floccus 5.11.1. The Linkwarden API backend has been removed. DAV includes API-key authentication, lock/temp/MOVE, exact bytes, stable numeric IDs and ordering. No recurring server sync process. |

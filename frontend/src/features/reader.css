@@ -11,7 +11,7 @@
     max-height: 100dvh;
     border-left: 1px solid var(--line);
     border-radius: 24px 0 0 24px;
-    box-shadow: -12px 0 42px #0003;
+    box-shadow: -12px 0 40px #10182820;
   }
   #reader-dialog[data-notebook-open="true"] {
     width: min(1080px, 90vw);
@@ -41,7 +41,7 @@
   flex: none;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--paper);
 }
 #reader-dialog[data-layout="panel"] .reader-size-control {
@@ -119,10 +119,10 @@
   max-width: min(22ch, 60vw);
   padding: 5px 9px;
   border: 1px solid var(--control-border);
-  border-radius: 5px;
+  border-radius: 4px;
   color: var(--ink);
   background: var(--paper);
-  box-shadow: 0 3px 10px #0003;
+  box-shadow: 0 8px 24px #10182833;
   font: 500 12px/1.4 var(--font-ui);
   pointer-events: none;
 }
@@ -239,7 +239,7 @@
   background: var(--paper);
   outline: var(--thumb-focus, none);
   outline-offset: 3px;
-  box-shadow: 0 2px 5px #0003;
+  box-shadow: 0 1px 3px #10182820;
 }
 #reader-size::-moz-range-thumb {
   box-sizing: border-box;
@@ -250,7 +250,7 @@
   background: var(--paper);
   outline: var(--thumb-focus, none);
   outline-offset: 3px;
-  box-shadow: 0 2px 5px #0003;
+  box-shadow: 0 1px 3px #10182820;
 }
 #reader-size::-moz-range-track {
   background: transparent;

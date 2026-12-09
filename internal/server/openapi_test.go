@@ -122,8 +122,11 @@ func TestOpenAPICoversNativeRoutes(t *testing.T) {
 			if !public && !known {
 				t.Errorf("missing route policy: %s", pattern)
 			}
-			if policy.confirm && op["x-reauthentication-required"] != true {
-				t.Errorf("missing reauthentication: %s", pattern)
+			if policy.confirm != (op["x-reauthentication-required"] == true) {
+				t.Errorf("reauthentication documentation mismatch: %s", pattern)
+			}
+			if description, _ := op["description"].(string); !policy.confirm && strings.Contains(strings.ToLower(description), "password confirmation") {
+				t.Errorf("description claims password confirmation: %s", pattern)
 			}
 			if known && !owner {
 				profiles, _ := op["x-api-key-profiles"].([]any)

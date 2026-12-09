@@ -42,19 +42,6 @@
   .desk-emblem {
   display: none;
 }
-#settings-page
-  .settings-layout:has(
-    .settings-feature:not([hidden], [data-settings-panel="api-keys"])
-  ) {
-  background: var(--paper);
-}
-#settings-page
-  .settings-workspace:has(
-    > .settings-feature:not([hidden], [data-settings-panel="api-keys"])
-  ) {
-  max-width: 1192px;
-  padding: clamp(40px, 5vw, 70px) clamp(34px, 4.8vw, 76px) 60px;
-}
 .settings-workspace:has(> .settings-feature:not([hidden])) .desk-path {
   margin-bottom: 22px;
 }
@@ -146,7 +133,7 @@
   h1:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 4px;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 .desk-intro p,
 .desk-card-heading p,
@@ -240,12 +227,6 @@
   padding: 0;
 }
 @media (max-width: 900px) {
-  #settings-page
-    .settings-workspace:has(
-      > .settings-feature:not([hidden], [data-settings-panel="api-keys"])
-    ) {
-    padding: 20px clamp(18px, 4.6vw, 42px) 48px;
-  }
   #settings-page .settings-navigation {
     display: none;
   }
@@ -304,7 +285,7 @@
   align-items: center;
   gap: 8px;
   border: 1px solid var(--control-border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--desk-card);
   color: var(--muted);
   padding: 0 11px;
@@ -378,7 +359,7 @@
   display: block;
   min-width: 0;
   text-align: left;
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 3px;
   background: var(--desk-card);
   border: 1px solid var(--control-border);
@@ -422,7 +403,7 @@
 .desk-choice-mark .icon {
   width: 11px;
   height: 11px;
-  stroke-width: 2.5;
+  stroke-width: 2;
 }
 .desk-sample {
   display: flex;
@@ -431,7 +412,7 @@
   position: relative;
   height: 100px;
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: 4px;
   isolation: isolate;
 }
 .desk-sample.light {
@@ -458,7 +439,7 @@
   background: var(--s-paper);
   border: 1px solid var(--s-line);
   border-bottom: 0;
-  border-radius: 5px 5px 0 0;
+  border-radius: 4px 4px 0 0;
   box-shadow: 0 4px 12px #10182830;
   overflow: hidden;
   font-family: var(--font-ui);
@@ -614,7 +595,7 @@
   place-items: center;
   width: 31px;
   height: 31px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--muted);
@@ -654,7 +635,7 @@
   color: var(--success);
   background: color-mix(in srgb, var(--success) 11%, var(--desk-card));
   padding: 2px 7px;
-  border-radius: 99px;
+  border-radius: 999px;
   font-weight: 550;
 }
 .desk-results {
@@ -725,7 +706,7 @@
   .desk-backup-art {
     width: 100%;
     aspect-ratio: 1 / 1.15;
-    border-radius: 7px;
+    border-radius: 6px;
     overflow: hidden;
   }
   .desk-backup-info {

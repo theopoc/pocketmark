@@ -57,7 +57,7 @@ func (s *Store) ImportHTML(ctx context.Context, r io.Reader) (ImportResult, erro
 			return nil
 		}
 		created := current.CreatedAt
-		id, e := insertLink(ctx, tx, *current, true)
+		id, e := insertLink(ctx, tx, *current, insertImport)
 		if e != nil {
 			if errors.Is(e, sql.ErrNoRows) {
 				result.Skipped++

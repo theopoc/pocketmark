@@ -261,7 +261,7 @@ function create(
           link.error ? workspace.captureFailure(link.error) : "",
         );
       else if (link.status === "pending")
-        setReaderState("pending", "Capture queued");
+        setReaderState("pending", workspace.captureStatuses.pending);
       else if (link.status === "processing")
         setReaderState("pending", "Capture in progress");
       else if (!link.content) setReaderState("loading", "Opening article…");
@@ -409,7 +409,7 @@ function create(
       if (isCurrent(request)) {
         const retryFocused =
           document.activeElement === $("reader-retry-capture");
-        setReaderState("pending", "Capture queued");
+        setReaderState("pending", workspace.captureStatuses.pending);
         $("reader-retry-capture").hidden = true;
         $("reader-recheck").hidden = false;
         if (retryFocused) $("reader-recheck").focus({ preventScroll: true });

@@ -27,6 +27,7 @@ type testTagProvider struct {
 	nextError    error
 	articles     []aitagprovider.Article
 	vocabularies [][]string
+	guidance     []string
 	afterRefresh func()
 	selection    func([]string) ([]string, error)
 }
@@ -50,10 +51,11 @@ func (p *testTagProvider) Models(context.Context) ([]aitagprovider.Model, error)
 }
 func (p *testTagProvider) Test(context.Context, string) error { p.tested = true; return nil }
 func (p *testTagProvider) Disconnect(context.Context) error   { p.connected = false; return nil }
-func (p *testTagProvider) Classify(ctx context.Context, model string, article aitagprovider.Article, tags []string, beforeSend func(context.Context) error) ([]string, error) {
+func (p *testTagProvider) Classify(ctx context.Context, model, guidance string, article aitagprovider.Article, tags []string, beforeSend func(context.Context) error) ([]string, error) {
 	if model != "fixture" {
 		return nil, errors.New("unexpected classification request")
 	}
+	p.guidance = append(p.guidance, guidance)
 	if p.afterRefresh != nil {
 		p.afterRefresh()
 	}
@@ -112,7 +114,7 @@ func (p *testClaudeProvider) Models(context.Context) ([]aitagprovider.Model, err
 	return []aitagprovider.Model{{ID: aitagprovider.DefaultClaudeModel, Name: "Claude Haiku 5.5"}, {ID: "claude-sonnet-5-5", Name: "Claude Sonnet 5.5"}}, nil
 }
 func (p *testClaudeProvider) Test(context.Context, string) error { return nil }
-func (p *testClaudeProvider) Classify(_ context.Context, model string, article aitagprovider.Article, _ []string, beforeSend func(context.Context) error) ([]string, error) {
+func (p *testClaudeProvider) Classify(_ context.Context, model, _ string, article aitagprovider.Article, _ []string, beforeSend func(context.Context) error) ([]string, error) {
 	if !p.connected || (model != aitagprovider.DefaultClaudeModel && model != "claude-sonnet-5-5") {
 		return nil, errors.New("unexpected classification request")
 	}
@@ -467,5 +469,89 @@ func TestWorkerDropsPanickedJobAndContinues(t *testing.T) {
 	checkTags(t, s, next, "machine learning")
 	if state := status(t, s); state.Remaining != 0 || state.Blocked != "" {
 		t.Fatalf("queue: %+v", state)
+	}
+}
+
+func TestCustomPromptGuidesWorkerAndPersists(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "library.db")
+	s := openStore(t, path)
+	p := &testTagProvider{}
+	tagging := aitagging.New(s, p, &testClaudeProvider{}, nil)
+	must(t, tagging.FinishChatGPT(ctx, "sample return address"))
+	must(t, tagging.SelectModel(ctx, "fixture"))
+	must(t, tagging.Enable(ctx))
+
+	custom := "Prefer broad topics such as cooking or travel."
+	must(t, tagging.SetPrompt(ctx, "\r\n  "+custom+"\r\n"))
+	if got := status(t, s).Prompt; got != custom {
+		t.Fatalf("saved prompt %q", got)
+	}
+	create(t, s, store.Link{URL: "https://example.org/a", Title: "A recipe"})
+	must(t, tagging.RunOnce(ctx))
+	if len(p.guidance) != 1 || p.guidance[0] != custom {
+		t.Fatalf("worker guidance %q", p.guidance)
+	}
+
+	// The prompt survives a restart.
+	restarted := openStore(t, path)
+	if got := status(t, restarted).Prompt; got != custom {
+		t.Fatalf("prompt after restart %q", got)
+	}
+
+	tooLong := strings.Repeat("é", store.MaxAITagPrompt+1)
+	if err := tagging.SetPrompt(ctx, tooLong); err == nil || status(t, s).Prompt != custom {
+		t.Fatalf("over-long prompt accepted: %v", err)
+	}
+	must(t, tagging.SetPrompt(ctx, strings.Repeat("é", store.MaxAITagPrompt)))
+	if err := tagging.SetPrompt(ctx, "bad\x00prompt"); err == nil {
+		t.Fatal("prompt with NUL accepted")
+	}
+
+	// Trimming matches the settings page: a BOM goes, U+0085 stays.
+	must(t, tagging.SetPrompt(ctx, "\ufeffMine\u0085 "))
+	if got := status(t, s).Prompt; got != "Mine\u0085" {
+		t.Fatalf("trimmed prompt %q", got)
+	}
+	// Saving the built-in text or a blank prompt resets to the default.
+	must(t, tagging.SetPrompt(ctx, custom))
+	must(t, tagging.SetPrompt(ctx, aitagprovider.DefaultPrompt))
+	if got := status(t, s).Prompt; got != "" {
+		t.Fatalf("default text stored as custom: %q", got)
+	}
+	must(t, tagging.SetPrompt(ctx, custom))
+	must(t, tagging.SetPrompt(ctx, "   "))
+	create(t, s, store.Link{URL: "https://example.org/b", Title: "Another recipe"})
+	must(t, tagging.RunOnce(ctx))
+	if status(t, s).Prompt != "" || p.guidance[len(p.guidance)-1] != "" {
+		t.Fatalf("reset prompt still used: %q", p.guidance)
+	}
+}
+
+func TestPromptChangeDuringClassificationRetriesWithNewGuidance(t *testing.T) {
+	ctx := t.Context()
+	s := newStore(t)
+	p := &testTagProvider{}
+	tagging := aitagging.New(s, p, &testClaudeProvider{}, nil)
+	must(t, tagging.FinishChatGPT(ctx, "sample return address"))
+	must(t, tagging.SelectModel(ctx, "fixture"))
+	must(t, tagging.Enable(ctx))
+	id := create(t, s, store.Link{URL: "https://example.org/a", Title: "A recipe"})
+	// The owner saves a prompt while the request is being prepared.
+	p.afterRefresh = func() {
+		p.afterRefresh = nil
+		must(t, tagging.SetPrompt(context.Background(), "Prefer broad topics."))
+	}
+	if err := tagging.RunOnce(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	checkTags(t, s, id)
+	if state := status(t, s); state.Remaining != 1 {
+		t.Fatalf("job not kept for retry: %+v", state)
+	}
+	must(t, tagging.RunOnce(ctx))
+	checkTags(t, s, id, "machine learning")
+	if len(p.guidance) != 2 || p.guidance[0] != "" || p.guidance[1] != "Prefer broad topics." {
+		t.Fatalf("guidance per request: %q", p.guidance)
 	}
 }

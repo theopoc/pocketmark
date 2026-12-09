@@ -6,7 +6,7 @@ Pocketmark keeps one Go process, PostgreSQL and an embedded React + shadcn/ui in
 
 | Module | Owns | Main test surface |
 | --- | --- | --- |
-| `cmd/pocketmark/` | Configuration, lifecycle and the bounded capture worker. | Store queue/recovery tests and release container smoke tests. |
+| `cmd/pocketmark/` | Configuration, lifecycle and the bounded capture worker pool (`POCKETMARK_CAPTURE_WORKERS`; the store claims at most one running capture per host). | Store queue/recovery tests. |
 | `internal/aitagging/` | AI tagging settings rules for the selected AI tagging provider, the settings lock, cancellation of in-flight requests, and the worker that classifies queued bookmarks. | Settings and worker tests through its interface with fake providers and disposable stores. |
 | `internal/backup/` | Backup configuration, cron and IANA times, encryption, the S3-compatible remote seam and each backup run: snapshot, encryption, upload, read-back verification, retention and retry against the store’s backup journal. | DST, environment precedence and integrity tests; backup runs against an in-memory remote and a disposable journal; remote recovery tests through the S3 adapter. |
 | `internal/capture/` | Network filtering, pinned DNS, redirects, extraction and bounded passive snapshots. | Capture, layout and offline tests. |
@@ -41,6 +41,6 @@ Workflow tests use an in-memory adapter to control capture/network failures. Sto
 
 ## Verification scope
 
-Run `make check`, `make test`, `make test-extension` and `make build`. CI additionally gates secrets, dependency vulnerabilities and release tooling, with separate native AMD64/ARM64 test and build jobs. The amd64 Build job runs the complete Chromium journey against its compiled binary before uploading it as a release input. Docker smoke tests additionally qualify release images. The deterministic suite tests regressions; it does not replace [RAM measurements](BENCHMARK.md) or real-client observations.
+Run `make check`, `make test`, `make test-extension` and `make build`. The deterministic suite tests regressions; it does not replace [RAM measurements](BENCHMARK.md) or real-client observations.
 
 Keep modules together when their rules change together. Splitting the capture worker or other files solely for their size does not add depth; introduce a new seam only when it hides a real responsibility or supports a concrete adapter.

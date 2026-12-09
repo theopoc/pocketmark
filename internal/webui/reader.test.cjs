@@ -201,7 +201,7 @@ test("failed capture offers a direct retry and prevents duplicate requests", asy
   assert.equal(env.get("reader-retry-capture").hidden, true);
   assert.equal(env.get("reader-recheck").hidden, false);
   assert.equal(env.get("reader-recheck").focused, true);
-  assert.match(env.get("reader-status").textContent, /queued/i);
+  assert.match(env.get("reader-status").textContent, /Waiting to capture/);
   await env.reader.open(2);
   assert.equal(env.get("reader-retry-capture").hidden, true);
 });

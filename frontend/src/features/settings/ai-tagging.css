@@ -9,7 +9,7 @@
   margin: 16px 0;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
 }
 .ai-settings .ai-connect > .button,
@@ -50,4 +50,17 @@
   .ai-settings input {
     font-size: 16px;
   }
+}
+.ai-settings .ai-prompt textarea {
+  width: 100%;
+  min-height: 9rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+.ai-settings .ai-prompt .form-error {
+  margin: 0;
+  font-size: inherit;
+}
+#settings-page .ai-prompt textarea[aria-invalid="true"] {
+  border-color: var(--danger);
 }

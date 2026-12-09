@@ -1,5 +1,6 @@
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import workspace from "../features/workspace.js";
 import { AccountPanels } from "../features/settings/account-panels";
 import { SettingsGuides } from "../features/settings/guides";
 import { SettingsFrame } from "../features/settings/frame";
@@ -369,6 +370,22 @@ export function AppView() {
                 {"\n        "}
                 <div className="library-view-controls">
                   {"\n          "}
+                  <select
+                    id="status-filter"
+                    aria-label="Filter by capture status"
+                    title="Filter by capture status"
+                    defaultValue=""
+                  >
+                    <option value="">{"All statuses"}</option>
+                    {Object.entries(workspace.captureStatuses).map(
+                      ([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                  {"\n          "}
                   <Button
                     id="refresh-button"
                     className="button subtle icon-only"
@@ -670,6 +687,19 @@ export function AppView() {
                 {"Next"}
                 <span data-icon="arrow-right" aria-hidden="true"></span>
               </Button>
+              <span className="page-size">
+                <label htmlFor="page-size">{"Per page"}</label>
+                <select
+                  id="page-size"
+                  defaultValue={String(workspace.defaultPageSize)}
+                >
+                  {workspace.pageSizes.map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </span>
             </nav>
             {"\n      "}
           </div>

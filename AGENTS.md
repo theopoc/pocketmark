@@ -59,11 +59,9 @@ Develop and test locally, against a Docker image built from your working tree. N
 
 5. Review the full diff with a subagent (interface changes also need `design-reviewer`), scan for
    secrets, then commit with a Conventional Commit message.
-6. Push the branch, open a PR to `main` with `gh pr create`, and enable Auto-fix on it (bind it
-   with `bind_pr` if needed) so CI failures, conflicts and review comments are handled automatically.
-7. Make sure CI is green; otherwise fix the failures, push again and iterate. Policy:
+6. Push the branch and open a PR to `main` with `gh pr create`. Policy:
    [docs/CI.md](docs/CI.md#development-and-merge-policy).
-8. Before removing the worktree, delete its stack and data. Idempotent:
+7. Before removing the worktree, delete its stack and data. Idempotent:
 
    ```sh
    make down
@@ -80,8 +78,6 @@ project and image tag, so stacks run in parallel.
 - Not isolated: the test database (`POCKETMARK_TEST_DATABASE_URL`) and hand-numbered migrations in
   `internal/store/`.
 
-Deploying: read [docs/GUIDE.md](docs/GUIDE.md) (binaries: also [docs/RELEASE_INSTALL.md](docs/RELEASE_INSTALL.md)).
-Use a version-pinned GHCR image or release binary; keep `/data`, the server secret, loopback binding
+Deploying: read [docs/GUIDE.md](docs/GUIDE.md). Keep `/data`, the server secret, loopback binding
 and limits; set up account/MFA first; use HTTPS and the exact `POCKETMARK_ORIGIN`.
 Optional RAM benchmarks: [docs/BENCHMARK.md](docs/BENCHMARK.md).
-Releases: [docs/RELEASE.md](docs/RELEASE.md); merge version PRs or tag only on explicit request.

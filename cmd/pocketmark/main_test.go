@@ -76,6 +76,19 @@ func TestServerSecretEnvironment(t *testing.T) {
 	}
 }
 
+func TestCaptureWorkersConfiguration(t *testing.T) {
+	for raw, want := range map[string]int{"": 2, "1": 1, "3": 3} {
+		if got, err := captureWorkers(raw); err != nil || got != want {
+			t.Errorf("captureWorkers(%q) = %d, %v; want %d", raw, got, err, want)
+		}
+	}
+	for _, raw := range []string{"0", "4", "-1", "two", " 2"} {
+		if _, err := captureWorkers(raw); err == nil {
+			t.Errorf("captureWorkers(%q) accepted", raw)
+		}
+	}
+}
+
 func TestResetAccountInputValidation(t *testing.T) {
 	s, err := openTestStore(t, filepath.Join(t.TempDir(), "account.db"))
 	if err != nil {
