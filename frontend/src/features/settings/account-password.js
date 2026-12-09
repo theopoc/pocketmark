@@ -81,7 +81,7 @@ export function createAccountPassword({
       !enough ||
       overflow ||
       (editingName
-        ? !chosenName || chosenName === account?.username
+        ? !current.value || !chosenName || chosenName === account?.username
         : !current.value || !confirmation.value || !match);
   }
   function clear() {
@@ -98,6 +98,7 @@ export function createAccountPassword({
       button.setAttribute("aria-pressed", "false");
     }
     get("account-form-error").textContent = "";
+    current.removeAttribute("aria-invalid");
     update();
   }
   function close() {
@@ -119,14 +120,12 @@ export function createAccountPassword({
       name.required = editingName;
       name.value = account.username;
       name.disabled = !editingName;
-      current.disabled = confirmation.disabled = editingName;
+      confirmation.disabled = editingName;
       get("account-name-field").hidden = !editingName;
-      get("account-current-field").hidden = get(
-        "account-confirm-field",
-      ).hidden = editingName;
+      get("account-confirm-field").hidden = editingName;
       get("account-checks").hidden = editingName;
       get("account-impact").textContent = editingName
-        ? "Changing your username also updates your password and signs out your other browsers. Use a new password with at least 12 bytes."
+        ? "Enter your current password to confirm. Changing your username also updates your password and signs out your other browsers. Use a new password with at least 12 bytes."
         : "Changing your password signs out your other browsers.";
       update();
       dialog.showModal();
@@ -163,12 +162,18 @@ export function createAccountPassword({
     ];
     for (const element of fields) element.disabled = true;
     get("account-form-error").textContent = "";
+    current.removeAttribute("aria-invalid");
+    let wrongCurrent = false;
     try {
-      if (!editingName)
+      try {
         await api("/api/reauth", {
           method: "POST",
           body: JSON.stringify({ password: current.value }),
         });
+      } catch (error) {
+        wrongCurrent = error.status === 403;
+        throw error;
+      }
       if (run !== revision || session !== state.settingsSession || !dialog.open)
         return;
       await api("/api/account", {
@@ -194,6 +199,11 @@ export function createAccountPassword({
         dialog.removeAttribute("aria-busy");
         for (const element of fields) element.disabled = false;
         update();
+        if (wrongCurrent && dialog.open) {
+          current.setAttribute("aria-invalid", "true");
+          current.focus();
+          current.select();
+        }
       }
     }
   });

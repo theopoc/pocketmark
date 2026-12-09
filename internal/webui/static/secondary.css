@@ -1,6 +1,6 @@
 /* Secondary surfaces. Library rows, actions, toasts and sorting retain style.css. */
 :is(#login-view, #settings-page, #help-dialog, body.api-docs) {
-  --secondary-link: #0a6d60;
+  --secondary-link: var(--success);
   --control-border: var(--control-line);
   font-size: 14px;
   line-height: 1.6;
@@ -58,6 +58,7 @@
 @media (max-width: 600px) {
   .showing-settings .settings-topbar { padding-inline: 12px; gap: 12px; }
   .showing-settings .settings-topbar > .muted { display: none; }
+  .showing-settings .settings-topbar .brand { min-height: 44px; }
   .showing-settings .settings-workspace { padding: 22px 16px 40px; }
   .showing-settings .settings-navigation { padding-inline: 16px; }
   #settings-page .settings-workspace > .settings-section > h2 { font-size: 24px; }

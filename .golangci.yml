@@ -1,0 +1,3 @@
+# Default linter set (errcheck, govet, ineffassign, staticcheck, unused).
+# CI reports only issues introduced by a change; see docs/CI.md.
+version: "2"

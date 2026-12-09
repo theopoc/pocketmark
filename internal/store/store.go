@@ -11,8 +11,10 @@ import (
 	"path/filepath"
 	"pocketmark/internal/capture"
 	"pocketmark/internal/fault"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -27,10 +29,12 @@ type Store struct {
 	db          *sql.DB
 	directory   string
 	databaseURL string
+	claimMu     sync.Mutex
 }
 type Link struct {
 	metadata         metadataSource
 	captureAttempt   int64
+	captureRetries   int16
 	HasThumbnail     bool     `json:"hasThumbnail,omitempty"`
 	ID               int64    `json:"id"`
 	Type             string   `json:"type"`
@@ -61,8 +65,22 @@ type Filter struct {
 	Tags                    []string
 	Fuzzy                   bool
 	Favorite, Unread        bool
-	Page                    int
+	// Status keeps only links in one capture state; empty selects every state.
+	Status string
+	Page   int
+	// PageSize is the number of links per page; zero selects DefaultPageSize.
+	PageSize int
 }
+
+// CaptureStatuses lists the capture states a link can be in.
+var CaptureStatuses = []string{"pending", "processing", "ready", "failed"}
+
+// DefaultPageSize and MaxPageSize bound bookmark list pages.
+const (
+	DefaultPageSize = 40
+	MaxPageSize     = 200
+)
+
 type Page struct {
 	Links    []Link `json:"links"`
 	Total    int    `json:"total"`
@@ -164,11 +182,22 @@ type executor interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
+// Insert adds a link saved by the owner; its capture is claimed before bulk work.
 func Insert(ctx context.Context, ex executor, l Link) (int64, error) {
-	return insertLink(ctx, ex, l, false)
+	return insertLink(ctx, ex, l, insertOwner)
 }
 
-func insertLink(ctx context.Context, ex executor, l Link, skipDuplicate bool) (int64, error) {
+// insertMode says who adds a link: the owner, an import (which skips existing
+// URLs), or a bookmark sync. Imports and sync capture at bulk priority.
+type insertMode int
+
+const (
+	insertOwner insertMode = iota
+	insertImport
+	insertSync
+)
+
+func insertLink(ctx context.Context, ex executor, l Link, mode insertMode) (int64, error) {
 	if err := Normalize(&l); err != nil {
 		return 0, err
 	}
@@ -178,13 +207,17 @@ func insertLink(ctx context.Context, ex executor, l Link, skipDuplicate bool) (i
 	if IsFileURL(l.URL) {
 		status = "ready"
 	}
-	query := `INSERT INTO links(url,title,description,notes,collection_id,tags,favorite,read,created_at,updated_at,status,ai_private_title,ai_private_description) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`
-	if skipDuplicate {
+	priority := capturePriorityOwner
+	if mode != insertOwner {
+		priority = capturePriorityBulk
+	}
+	query := `INSERT INTO links(url,title,description,notes,collection_id,tags,favorite,read,created_at,updated_at,status,ai_private_title,ai_private_description,capture_priority) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`
+	if mode == insertImport {
 		query += " ON CONFLICT (url_digest(url)) DO NOTHING"
 	}
 	var id int64
 	private := l.metadata.insertPrivacy()
-	err := ex.QueryRowContext(ctx, query+" RETURNING id", l.URL, l.Title, l.Description, l.Notes, l.CollectionID, string(tags), l.Favorite, l.Read, now, now, status, private.title, private.description).Scan(&id)
+	err := ex.QueryRowContext(ctx, query+" RETURNING id", l.URL, l.Title, l.Description, l.Notes, l.CollectionID, string(tags), l.Favorite, l.Read, now, now, status, private.title, private.description, priority).Scan(&id)
 	return id, err
 }
 func (s *Store) Create(ctx context.Context, l Link) (int64, error) {
@@ -226,6 +259,7 @@ func (s *Store) Update(ctx context.Context, id int64, l Link) error {
 	r, err := s.db.ExecContext(ctx, `UPDATE links SET `+set+`,notes=`+args.add(l.Notes)+`,collection_id=`+args.add(l.CollectionID)+`,tags=`+args.add(string(tags))+
 		`,favorite=`+args.add(l.Favorite)+`,read=`+args.add(l.Read)+`,updated_at=`+args.add(time.Now().UTC().Format(time.RFC3339Nano))+`,
  status=CASE WHEN url<>`+u+` THEN 'pending' ELSE status END,error=CASE WHEN url<>`+u+` THEN '' ELSE error END,
+ capture_priority=CASE WHEN url<>`+u+` THEN `+strconv.Itoa(capturePriorityOwner)+` ELSE capture_priority END,
  content=CASE WHEN url<>`+u+` THEN '' ELSE content END,archive=CASE WHEN url<>`+u+` THEN NULL ELSE archive END,
  reader_archive=CASE WHEN url<>`+u+` THEN NULL ELSE reader_archive END,url=`+u+` WHERE id=`+args.add(id), args...)
 	return affected(r, err)
@@ -277,7 +311,13 @@ func (s *Store) List(ctx context.Context, f Filter) (Page, error) {
 	if f.Page < 1 {
 		f.Page = 1
 	}
-	p := Page{Links: []Link{}, Page: f.Page, PageSize: 40}
+	if f.PageSize == 0 {
+		f.PageSize = DefaultPageSize
+	}
+	if f.PageSize < 1 || f.PageSize > MaxPageSize {
+		return Page{Links: []Link{}, Page: f.Page, PageSize: DefaultPageSize}, fault.Invalid("page size must be between 1 and 200")
+	}
+	p := Page{Links: []Link{}, Page: f.Page, PageSize: f.PageSize}
 	where := " WHERE 1=1"
 	args := []any{}
 	bind := func(value any) string {
@@ -320,6 +360,12 @@ func (s *Store) List(ctx context.Context, f Filter) (Page, error) {
 	}
 	if f.Unread {
 		where += " AND NOT l.read"
+	}
+	if f.Status != "" {
+		if !slices.Contains(CaptureStatuses, f.Status) {
+			return p, fault.Invalid("status must be pending, processing, ready or failed")
+		}
+		where += " AND l.status=" + bind(f.Status)
 	}
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM links l"+where, args...).Scan(&p.Total); err != nil {
 		return p, err
@@ -380,28 +426,83 @@ func (s *Store) DeleteCollection(ctx context.Context, id int64) error {
 	r, e := s.db.ExecContext(ctx, "DELETE FROM collections WHERE id=$1", id)
 	return affected(r, e)
 }
+
+// Queue requests a capture for the owner: it is claimed before bulk work and
+// runs now, even if an automatic retry was waiting.
 func (s *Store) Queue(ctx context.Context, id int64) error {
-	r, e := s.db.ExecContext(ctx, "UPDATE links SET status='pending',error='' WHERE id=$1 AND status<>'processing' AND url NOT LIKE 'pocketmark-file:%'", id)
+	r, e := s.db.ExecContext(ctx, "UPDATE links SET status='pending',error='',"+requeueCapture+" WHERE id=$1 AND status<>'processing' AND url NOT LIKE 'pocketmark-file:%'", id, capturePriorityOwner)
 	return affected(r, e)
 }
+
+// Capture priorities: the owner's saves and retries come before imports, sync
+// and bulk recapture (migration 010).
+const (
+	capturePriorityOwner = 0
+	capturePriorityBulk  = 1
+)
+
+// requeueCapture is the SET fragment of an explicit capture request; $2 is the
+// priority. It cancels a pending automatic retry delay.
+const requeueCapture = "capture_priority=$2,capture_retries=0,capture_not_before=NULL"
+
+// captureRetryDelays spaces automatic retries of transient capture failures;
+// its length is the number of retries before a capture is marked failed.
+var captureRetryDelays = []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour}
+
+// captureClaimLock serializes capture reservations across processes, so two
+// workers cannot both see a host as idle and claim it at the same time.
+const captureClaimLock = 1678904022
+
+// Next reserves the oldest due capture of the highest priority whose host has no
+// running capture, so concurrent workers spread over sites instead of bursting
+// requests at one. It returns sql.ErrNoRows when nothing is claimable.
 func (s *Store) Next(ctx context.Context) (Link, error) {
-	// Expired reservations can be reclaimed after a worker disappears.
-	// Incrementing the attempt fences an earlier worker that finishes late.
+	// One waiter per process: other workers queue here, not on pooled connections.
+	s.claimMu.Lock()
+	defer s.claimMu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Link{}, err
+	}
+	// After Commit, Rollback is a no-op; before it, the claim is discarded.
+	defer func() { _ = tx.Rollback() }()
+	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock($1)", captureClaimLock); err != nil {
+		return Link{}, err
+	}
+	// Expired reservations can be reclaimed after a worker disappears and do not
+	// keep their host busy. Incrementing the attempt fences an earlier worker that
+	// finishes late. statement_timestamp(), unlike now(), starts after the lock
+	// wait, so waiting neither shortens the lease nor ages the expiry checks.
 	var l Link
 	var tags string
-	err := s.db.QueryRowContext(ctx, `UPDATE links SET status='processing', capture_until=now()+interval '2 minutes',capture_attempt=capture_attempt+1
-WHERE id=(SELECT id FROM links WHERE (status='pending' OR (status='processing' AND capture_until <= now()))
-AND url NOT LIKE 'pocketmark-file:%' ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
-RETURNING id,url,title,description,notes,collection_id,tags,favorite,read,status,error,archive IS NOT NULL,created_at,updated_at,capture_attempt`).
-		Scan(&l.ID, &l.URL, &l.Title, &l.Description, &l.Notes, &l.CollectionID, &tags, &l.Favorite, &l.Read, &l.Status, &l.Error, &l.ArchiveAvailable, &l.CreatedAt, &l.UpdatedAt, &l.captureAttempt)
-	l.Type = "url"
-	if err == nil {
-		err = json.Unmarshal([]byte(tags), &l.Tags)
+	err = tx.QueryRowContext(ctx, `UPDATE links SET status='processing', capture_until=statement_timestamp()+interval '2 minutes',capture_attempt=capture_attempt+1
+WHERE id=(SELECT id FROM links c WHERE (status='pending' OR (status='processing' AND capture_until <= statement_timestamp()))
+AND url NOT LIKE 'pocketmark-file:%'
+AND (capture_not_before IS NULL OR capture_not_before <= statement_timestamp())
+AND capture_host(url) <> ALL(ARRAY(SELECT capture_host(url) FROM links WHERE status='processing' AND capture_until > statement_timestamp()))
+ORDER BY capture_priority, id FOR UPDATE SKIP LOCKED LIMIT 1)
+RETURNING id,url,title,description,notes,collection_id,tags,favorite,read,status,error,archive IS NOT NULL,created_at,updated_at,capture_attempt,capture_retries`).
+		Scan(&l.ID, &l.URL, &l.Title, &l.Description, &l.Notes, &l.CollectionID, &tags, &l.Favorite, &l.Read, &l.Status, &l.Error, &l.ArchiveAvailable, &l.CreatedAt, &l.UpdatedAt, &l.captureAttempt, &l.captureRetries)
+	if err != nil {
+		return Link{}, err
 	}
-	return l, err
+	l.Type = "url"
+	if err = json.Unmarshal([]byte(tags), &l.Tags); err != nil {
+		return Link{}, err
+	}
+	return l, tx.Commit()
 }
 func (s *Store) Finish(ctx context.Context, l Link, captured capture.Result, fetchErr error) error {
 	if fetchErr != nil {
+		if capture.Transient(fetchErr) && int(l.captureRetries) < len(captureRetryDelays) {
+			// Requeue with a delay; incrementing capture_retries tells the
+			// reset_capture_retry trigger this is not a new request.
+			delay := captureRetryDelays[l.captureRetries].Seconds()
+			_, e := s.db.ExecContext(ctx, `UPDATE links SET status='pending',error=$1,capture_retries=capture_retries+1,
+capture_not_before=statement_timestamp()+make_interval(secs => $5) WHERE id=$2 AND url=$3 AND status='processing' AND capture_attempt=$4`,
+				fetchErr.Error(), l.ID, l.URL, l.captureAttempt, delay)
+			return e
+		}
 		_, e := s.db.ExecContext(ctx, "UPDATE links SET status='failed',error=$1 WHERE id=$2 AND url=$3 AND status='processing' AND capture_attempt=$4", fetchErr.Error(), l.ID, l.URL, l.captureAttempt)
 		return e
 	}

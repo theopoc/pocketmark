@@ -27,10 +27,14 @@ try {
       PocketmarkSelect.enhanceAll(document);
       document.getElementById('bookmark-dialog').showModal();
     }, theme);
-    const selectIDs = ['session-idle', 'tags-letter-picker', 'bookmark-collection', 'collection-parent', 'asset-viewer-select', 'annotation-color'];
+    const selectIDs = ['session-idle', 'status-filter', 'tags-letter-picker', 'bookmark-collection', 'collection-parent', 'asset-viewer-select', 'annotation-color', 'page-size'];
     assert.deepEqual(await page.locator('.app-select-trigger').evaluateAll(nodes => nodes.map(node => node.id).sort()),
       selectIDs.map(id => id + '-trigger').sort(), 'all single-select controls in the app shell are enhanced');
     assert.equal(await page.locator('#bulk-collection-trigger').count(), 0, 'hidden bulk picker remains untouched');
+    if (width >= 601) {
+      const type = id => page.locator(`#${id}-trigger`).evaluate(node => { const style = getComputedStyle(node); return `${style.fontSize} ${style.fontWeight}`; });
+      assert.equal(await type('page-size'), await type('status-filter'), 'compact library pickers share one type size');
+    }
     const trigger = page.getByRole('combobox', { name: 'Collection', exact: true });
     await page.locator('label[for="bookmark-collection-trigger"]').click();
     assert.equal(await trigger.evaluate(element => element === document.activeElement), true, 'label focuses custom control');
@@ -46,6 +50,12 @@ try {
     const rect = await panel.boundingBox();
     assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1 && rect.y >= 0 && rect.y + rect.height <= 721, `menu outside viewport: ${JSON.stringify(rect)}`);
     if (width < 600) assert.ok((await trigger.boundingBox()).height >= 44, 'phone target height');
+    const pagerHeights = await page.evaluate(() => {
+      const nav = document.getElementById('pagination'); const hidden = nav.hidden; nav.hidden = false;
+      const heights = ['previous-page', 'next-page'].map(id => document.getElementById(id).getBoundingClientRect().height);
+      nav.hidden = hidden; return heights;
+    });
+    for (const height of pagerHeights) assert.ok(width <= 600 ? height >= 44 : height >= 36, `pagination button height ${height} at ${width}px`);
     await trigger.press('ArrowDown');
     assert.equal(await trigger.getAttribute('aria-activedescendant'), 'bookmark-collection-option-1');
     await trigger.press('Enter');
@@ -88,5 +98,17 @@ try {
     }
     await page.close();
   }
+  const tablet = await browser.newContext({ viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true });
+  const touchPage = await tablet.newPage();
+  await touchPage.setContent(html);
+  await touchPage.addStyleTag({ path: new URL('style.css', root).pathname });
+  const touchHeights = await touchPage.evaluate(() => {
+    document.getElementById('app-view').hidden = false;
+    document.getElementById('pagination').hidden = false;
+    return { coarse: matchMedia('(pointer: coarse)').matches, heights: ['previous-page', 'next-page'].map(id => document.getElementById(id).getBoundingClientRect().height) };
+  });
+  assert.ok(touchHeights.coarse, 'tablet context emulates a coarse pointer');
+  for (const height of touchHeights.heights) assert.ok(height >= 44, `pagination button height ${height} on a 1024px touch screen`);
+  await tablet.close();
   console.log('Selector keyboard, synchronization and viewport checks passed in both themes.');
 } finally { await browser.close(); }

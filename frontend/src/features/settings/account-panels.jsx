@@ -121,6 +121,7 @@ function PasswordDialog() {
               id="account-current"
               label="Current password"
               complete="current-password"
+              hint="account-form-error"
             />
           </div>
           <PasswordField

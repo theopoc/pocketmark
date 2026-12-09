@@ -47,7 +47,7 @@ def main():
         if go.get(key):
             storage(key, go[key])
     storage("Go temporary directory", go.get("GOTMPDIR") or os.environ.get("TMPDIR") or "/tmp", must_exist=True)
-    print("Node:", output("node", "--version") or "unavailable", "(CI uses 24)")
+    print("Node:", output("node", "--version") or "unavailable")
     print("npm:", output("npm", "--version") or "unavailable")
     for project in ("frontend", "e2e"):
         installed = output("npm", "ls", "--offline", "--logs-max=0", "--depth=0", "--prefix", project)

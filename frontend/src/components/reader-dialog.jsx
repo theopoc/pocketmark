@@ -160,8 +160,12 @@ export function ReaderDialog() {
           </header>
           <div id="reader-state" hidden>
             <span className="reader-state-symbol" aria-hidden="true">
-              <Icon name="warning" className="icon state-failed" />
-              <Icon name="clock" className="icon state-pending" />
+              <Icon name="circle-alert" className="icon state-failed" />
+              <Icon
+                name="spinner"
+                className="icon state-pending status-spinner"
+              />
+              <Icon name="clock" className="icon state-pending status-still" />
               <Icon name="book" className="icon state-empty" />
             </span>
             <div

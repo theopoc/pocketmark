@@ -83,7 +83,9 @@ func (s *Store) Bulk(ctx context.Context, b BulkChange) error {
 		query = "UPDATE links SET read=$1,updated_at=$2 WHERE id=$3"
 		args = []any{b.Value, time.Now().UTC().Format(time.RFC3339Nano)}
 	case "capture":
-		query = "UPDATE links SET status='pending',error='' WHERE id=$1 AND status<>'processing' AND url NOT LIKE 'pocketmark-file:%'"
+		// Bulk recapture yields to the owner's individual saves and retries.
+		query = "UPDATE links SET status='pending',error='',capture_priority=$1,capture_retries=0,capture_not_before=NULL WHERE id=$2 AND status<>'processing' AND url NOT LIKE 'pocketmark-file:%'"
+		args = []any{capturePriorityBulk}
 	default:
 		return fault.Invalid("invalid bulk action")
 	}

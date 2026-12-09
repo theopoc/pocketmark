@@ -16,8 +16,19 @@ colors:
   accent-soft: "#e2f4f1"
   on-accent: "#fff"
   danger: "#b42318"
+  danger-solid: "#b42318"
+  danger-solid-hover: "#912018"
   success: "#0a6d60"
   focus: "#0b7a6b"
+  status-ready: "#0a6d60"
+  status-ready-soft: "#e2f4f1"
+  status-failed: "#b42318"
+  status-failed-soft: "#fee4e2"
+  status-pending: "#8a5300"
+  status-pending-soft: "#fff3d6"
+  status-neutral: "#5f6b7d"
+  status-neutral-soft: "#eef1f6"
+  favorite: "#d1491f"
 typography:
   headline:
     fontFamily: "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
@@ -34,6 +45,11 @@ typography:
     fontFamily: "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
     fontSize: "14px"
     lineHeight: 1.5
+  subheading:
+    fontFamily: "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+    lineHeight: 1.4
   label:
     fontFamily: "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
     fontSize: "12px"
@@ -47,6 +63,7 @@ rounded:
   small: "4px"
   control: "6px"
   field: "10px"
+  menu: "10px"
   button: "12px"
   toast: "16px"
   card: "18px"
@@ -81,6 +98,12 @@ components:
   bookmark-card:
     backgroundColor: "{colors.paper}"
     rounded: "{rounded.card}"
+  capture-status:
+    backgroundColor: "{colors.status-neutral-soft}"
+    textColor: "{colors.status-neutral}"
+    rounded: "999px"
+    padding: "4px 10px 4px 8px"
+    typography: "{typography.label}"
   tag:
     backgroundColor: "#eef1f6"
     textColor: "#475467"
@@ -158,7 +181,8 @@ The palette is cool and restrained; the frontmatter records the reusable CSS col
 ### Neutral
 - **Ink and muted gray-blue:** ink carries titles and body text; muted carries secondary descriptions and metadata.
 - **White paper and cool surfaces:** bg is the page ground behind floating panels, paper is the panel and content surface, and surface supports result headers, menus and secondary containers. Line defines quiet dividers.
-- **Semantic status:** success marks ready/read states; danger marks failed states and destructive affordances. Pending and processing states use amber text with explicit labels.
+- **Semantic status:** success marks ready/read states; danger marks failed states and destructive affordances. Capture status has its own `status-*` ink and `status-*-soft` tint pairs (ready, failed, pending, neutral) so badges and the reader state panel stay in step across themes; pending and processing use amber with explicit labels.
+- **Favorite:** a warm `favorite` orange fills the selected favorite star on cards, rows and the favorite toast, with the same value in both themes.
 
 **The Action Accent Rule.** Use teal for primary actions, selection and focus. Success shares the teal family and is always paired with a label and icon; failure uses red, pending uses amber.
 
@@ -174,7 +198,7 @@ Every added or modified component must match both the design system and the acti
 
 Entered search text uses `ink`; mobile action labels use the readable `muted` token rather than the desktop icon gray. The sign-in theme toggle keeps a translucent hover surface over its deep teal introduction panel. Programmatically focused Settings headings use the same teal outline as other keyboard targets. Quiet Delete actions in files and annotations use `danger` on hover and focus, independently of their position among other actions.
 
-API documentation applies theme tokens to expanded response headers, examples and SVG paths as well as the collapsed overview; forced colors retain system icon colors. Operation permalinks are separate, labeled keyboard targets beside the summary buttons. Generated parameter fields have accessible names, and scrollable code examples can receive keyboard focus.
+API documentation operation blocks take their frame, tint and summary border from the method hue mixed into `line` and `paper`; the active tab underline uses `accent`. Method badges keep fixed white-labelled hues in both themes (GET `#245e9b`, POST `#0a6d60`, PUT `#875412`, DELETE `#b42318`, others `#5f6b7d`), declared once as `--method-*` in the API docs stylesheet. API documentation applies theme tokens to expanded response headers, examples and SVG paths as well as the collapsed overview; forced colors retain system icon colors. Operation permalinks are separate, labeled keyboard targets beside the summary buttons. Generated parameter fields have accessible names, and scrollable code examples can receive keyboard focus.
 
 <a id="approved-secondary-refinements--1-november-2026"></a>
 
@@ -186,7 +210,7 @@ Secondary surfaces use the existing palette and field boundary tokens.
 
 The selection bar inverts against the page: `--bar` (dark in the light theme, light in the dark theme) with `--bar-ink` labels and outline icons, and `--bar-danger` for the Delete icon. Hover tints the button with a translucent `--bar-ink` wash; keyboard focus uses a `--bar-ink` outline. With a hover-capable fine pointer the actions are icon-only 44px buttons with a tooltip on hover and keyboard focus, while touch devices keep visible labels. The actions are Select all, Move, Tags, Favorites, Read/Unread and Refresh captures, then Delete and the clear-selection icon, which is always icon-only. The visible label stays in each button's accessible name. There is no More menu. The bar wraps only when space requires it, without hiding actions. Read uses the circle-check icon whenever at least one selected bookmark is unread; Unread uses the clock icon when every selected bookmark is read, including selections outside the current results.
 
-Action panels use the active theme's `paper`, `ink`, `line`, `control-line` and `accent-soft` tokens. They open above their desktop trigger with protected keyboard focus. Move offers a searchable collection list and Move here; Tags retains the wrapping tag picker and explicitly replaces existing tags. Favorites and reading status offer two explicit commands without an extra apply step. Capture requests have a queue confirmation, and deletion has one destructive confirmation with Cancel focused first. Bulk actions preserve the full frozen selection. Status changes offer Undo, preserving newer metadata and status changes.
+Action panels use the active theme's `paper`, `ink`, `line`, `control-line` and `accent-soft` tokens. They open above their desktop trigger with protected keyboard focus. Move offers a searchable collection list and Move here; Tags retains the wrapping tag picker and explicitly replaces existing tags. Favorites and reading status offer two explicit commands without an extra apply step. Capture refreshes have a confirmation, and deletion has one destructive confirmation with Cancel focused first. Bulk actions preserve the full frozen selection. Status changes offer Undo, preserving newer metadata and status changes.
 
 On phones, a compact selection count, Actions launcher and clear-selection control leave room to select more bookmarks. Actions opens a bottom sheet with labeled full-width rows. Choosing an action replaces the sheet contents; Back returns to the action list without stacking dialogs. Controls have at least 44px targets, the sheet scrolls on short screens and its footer remains reachable. Actions and clear-selection use the same inverted bar colors as the desktop bar, and the sheet matches the active theme.
 
@@ -194,7 +218,7 @@ On phones, a compact selection count, Actions launcher and clear-selection contr
 
 **Body and interface font:** Figtree, one embedded variable font (weights 300 to 900, Latin and Latin Extended subsets, SIL Open Font License in `internal/webui/static/fonts/OFL.txt`), with the system sans stack as fallback while it loads. There is no separate display face; titles use the semi-bold to bold weights of the same family. The Chrome extension does not load the font and keeps the system sans stack, because its toast runs inside arbitrary pages. Monospace is used for generated credentials, including API keys, authenticator setup keys and recovery codes.
 
-The hierarchy is compact: headline for library headings, title for bookmark names, body for the base interface, and label for buttons and field labels. Secondary metadata commonly uses (11px–13px). Dialog headings use 22px at weight 700; the selection action panel heading is 18px. The article reader title scales from 28px to 41px on desktop and from 27px to 34px on compact screens. The sign-in introduction uses (42px) on desktop and (30px) on phones; this is an entrance-specific treatment, not a general display scale.
+The hierarchy is compact: headline for library headings, title for bookmark names, body for the base interface, and label for buttons and field labels. Subheading (15px, weight 600) titles sections and cards inside a page: Settings section and guide headings, Settings card titles, the reader notebook and state panel headings, API documentation access, and list-view bookmark titles on phones. Secondary metadata commonly uses (11px–13px); 11px is the smallest interface text, including keyboard hints. The workspace wordmark is 18px at weight 700. The API documentation title follows the headline (34px, 26px on phones); the sign-in card heading uses 26px at weight 700. Settings theme-preview thumbnails draw miniature text (5px–7px) as illustration, not interface type. Dialog headings use 22px at weight 700; the selection action panel heading is 18px. The article reader title scales from 28px to 41px on desktop and from 27px to 34px on compact screens. The sign-in introduction uses (42px) on desktop and (30px) on phones; this is an entrance-specific treatment, not a general display scale.
 
 Login/MFA, settings, help and API documentation use 13px labels/hints and 14px body copy on desktop. Phone fields use 16px.
 
@@ -204,11 +228,13 @@ Login/MFA, settings, help and API documentation use 13px labels/hints and 14px b
 
 The main column uses the full workspace width unless navigation is pinned. Desktop navigation is a floating 280px panel inset 16px from the viewport edges, with a 20px radius, a border and the card shadow; pinning it reserves 312px. On smaller screens and touch devices, navigation opens in a full-height native dialog drawer up to 320px wide. The workspace header is (64px) tall (58px at 900px and below) and has no bottom rule; library content has (32px) horizontal padding and a maximum width of (1680px). Between (901px) and (1150px), horizontal padding becomes (24px).
 
-At (900px) and below, header and library padding become (20px). At (600px) and below, search spans its own row, header actions expand, fields use (16px) text, forms become one column, and bookmark actions move beneath metadata. The reader becomes a full-height edge-to-edge dialog. The sign-in split layout stacks on phones.
+At (900px) and below, header and library padding become (20px). At (600px) and below, the workspace header uses (12px) horizontal padding and library content (16px), search spans its own row, header actions expand, fields use (16px) text, forms become one column, and bookmark actions move beneath metadata. The reader becomes a full-height edge-to-edge dialog. The sign-in split layout stacks on phones.
 
-Library results use one unboxed toolbar beneath search: the result count on the left, selection help, Refresh, the labeled sort button and view switch together on the right. Controls wrap into reachable rows on phones. Capture status appears on each bookmark, without a library-wide capture summary. Selection leaves these controls in place and opens a floating action bar near the bottom of the viewport.
+Library results use one unboxed toolbar beneath search: the result count on the left, selection help, the capture status selector, Refresh, the labeled sort button and view switch together on the right. The status selector defaults to All statuses, keeps a fixed width on desktop and takes its own full-width row first on phones. Controls wrap into reachable rows on phones. Capture status appears on each bookmark, without a library-wide capture summary. Selection leaves these controls in place and opens a floating action bar near the bottom of the viewport.
 
 Desktop list rows place the favorite star and a site icon (or neutral bookmark icon when unavailable) before the title and description, with domain and tags in separate columns. Narrow screens retain the stacked metadata layout. The list has its own rounded outline beneath the toolbar. Rows retain trailing state/actions. Select bookmarks by clicking or tapping a free area, using Shift for a range or dragging a mouse selection rectangle; titles and action buttons retain their actions. Focused bookmark groups support Space and Shift+Space, with Escape to clear. A floating selection bar shows the total selection count, with every action exposed on desktop and a clear-selection icon named for assistive technology. Phones open the action list and its dedicated forms in a bottom sheet; page padding and toast placement follow its measured height. Its help panel opens on click or keyboard and fits phone widths. Grid uses auto-filled columns with a minimum target of (260px), a (16px) gap and one column on phones. Switching view retains the same bookmark structure and state. Reuse the compact spacing rhythm recorded in the frontmatter rather than introducing spacious promotional sections.
+
+Beneath the results, pagination centers Previous, “Page N of M” and Next, followed by a labeled Per page picker (20, 40, 100 or 200) built on the shared select. The bar appears when more than 20 bookmarks match; with a single page only the picker remains. Choosing a size returns to page 1, keeps focus on the picker and becomes the remembered preference; the URL records a size only when it differs from that preference. The trigger is compact (36px, with the 12px label type the toolbar selects use) with a fine pointer and follows the shared 44px, 16px field size on phones and touch devices. Previous and Next keep the 36px button height with a fine pointer and grow to the 44px touch target on phones and touch devices. At 600px and below, the labeled sort button also grows to 44px, matching Refresh and the view switch.
 
 Keep the library's icon actions, mobile Actions disclosure, sort button/menu, grid geometry and density, with the desktop list-row layout described above and the approved selection bar, search text and mobile action label colors defined under Themes. These library rules belong in `style.css`; preserve its unrelated rules. Secondary refinements belong in `secondary.css`, scoped to login/MFA, settings, help, API documentation, the collection hint and the reader notebook. The settings desk and remote backup panel keep their component-specific rules in `frontend/src/features/settings/desk.css` and `backups.css`. The article panel, capture states and reconstructed article use the locally scoped `reader.css`, `reader-state.css` and `reader-article.css`. Never broaden those selectors to generic application controls.
 
@@ -224,7 +250,7 @@ Manual light/dark changes crossfade the complete view over 240ms using native br
 
 ## Elevation & Depth
 
-Borders and tonal layers organize the workspace. The selected view toggle has a small inset surface lift; dialogs, drawer and toast carry ambient shadows. Focus uses an outline, not an elevation effect.
+Borders and tonal layers organize the workspace. The selected view toggle has a small inset surface lift; dialogs, drawer and toast carry ambient shadows. Focus uses an outline, not an elevation effect. List rows are the one exception: dividers and the shared container would clip an outline, so a focused row shows an inset 3px `focus` bar on its leading edge.
 
 ### Shadow Vocabulary
 - **Selected view:** `0 1px 3px #10182820`.
@@ -233,13 +259,17 @@ Borders and tonal layers organize the workspace. The selected view toggle has a 
 - **Floating navigation panel, cards and results container:** `0 1px 2px #1018280a, 0 6px 18px #1018280a` in light, none in dark (borders separate them).
 - **Navigation drawer on phones:** `12px 0 40px #10182820`.
 - **Selection bar:** `0 14px 40px #00000059`.
-- **Tooltips and menus:** `0 8px 24px #10182833`.
+- **Tooltips and menus:** `0 8px 24px #10182833`, including popovers, select panels, tag suggestions and the reader format tip.
+- **Right-hand side panels (reader, API key detail):** `-12px 0 40px #10182820`, the drawer shadow mirrored.
+- **Range thumbs and pressed filter segments:** the selected-view shadow, `0 1px 3px #10182820`.
+- **Settings theme previews** draw a miniature window with `0 4px 12px #10182830` as part of the illustration.
+- **Grid card hover:** with a hover-capable pointer and motion allowed, grid cards lift 2px and take `0 6px 18px #1018281f`; list rows and focused cards stay still.
 
 **The Floating Panel Rule.** Panels and cards sit on the `bg` ground with a 1px border; in the light theme they also carry the soft card shadow (`--shadow-card`), which is none in the dark theme. Reserve substantial shadows for dialogs, menus and transient feedback.
 
 ## Shapes
 
-Controls use restrained rounded corners; smaller tags and action buttons use the small radius, controls and text inputs the control radius, the search box 14px, icon-only selection-bar buttons and settings cards 12px, grid cards and the results container 18px, panels and the selection bar 20px and dialogs 24px. The extension uses 10px for its controls. Dense list rows have square internal edges within a shared softly rounded results container. Borders are generally (1px). Outline SVG icons use rounded caps and joins with a shared (24 × 24) viewBox and (1.7) stroke width; most visible icons are (15px–18px).
+Radii come from one scale: 4, 6, 10, 12, 14, 16, 18, 20 and 24px, plus 999px for pills and switch tracks and 50% for round marks. Controls use restrained rounded corners; smaller tags and action buttons use the small radius, controls and text inputs the control radius, the search box 14px, icon-only selection-bar buttons and settings cards 12px, grid cards and the results container 18px, panels and the selection bar 20px and dialogs 24px. Menus, popovers, select panels, help panels and bordered content boxes inside panels (code, images, notices) use the 10px menu radius; compact tooltips such as the reader format tip keep the 4px small radius. The extension uses 10px for its controls and keeps its compact 6px choice panel. A nested surface flush with its parent's edge takes the parent radius minus the border (the grid card header's 17px top corners). On coarse pointers, card tags draw a `4px / 13px` elliptical radius so the 4px corner survives their transparent 44px hit-area border. Inline text highlights use 2px, and Settings theme-preview thumbnails may use 1px detail corners. Dense list rows have square internal edges within a shared softly rounded results container. Borders are generally (1px). Outline SVG icons use rounded caps and joins with a shared (24 × 24) viewBox and (1.7) stroke width; most visible icons are (15px–18px). Icons at 14px and below (capture status, choice checks) use a 2px stroke to stay legible; the 36px empty-state illustration uses 1.2.
 
 ## Components
 
@@ -250,10 +280,10 @@ and menu rows retain their documented left-aligned layout.
 
 Compact and direct. Primary actions use teal with `--on-accent` text, subtle actions use the active theme’s neutral control surface and border, and icon actions use transparent backgrounds. Primary and subtle controls use the shared control radius and label type. Hover changes background or border with (160ms ease-out) transitions. Keyboard focus has a (2px) outline and (3px) offset; disabled buttons use (.48) opacity. Phone actions increase their target dimensions where the layout requires it.
 
-Use the primary button to start or submit a panel’s main task, or to recover from an empty view. “Create API key” opens the form with the teal accent and its `--on-accent` text in both themes. When it is open, the submit button takes the primary treatment and “Cancel” uses the neutral treatment. Navigation, informational disclosures and alternative actions stay quiet. Destructive confirmations use the danger treatment; quiet discard controls signal danger on hover and keyboard focus. Selection and focus keep their own cues without promoting a control to primary.
+Use the primary button to start or submit a panel’s main task, or to recover from an empty view. “Create API key” opens the form with the teal accent and its `--on-accent` text in both themes. When it is open, the submit button takes the primary treatment and “Cancel” uses the neutral treatment. Navigation, informational disclosures and alternative actions stay quiet. Destructive confirmations use the danger treatment: a solid `danger-solid` fill with white text, darkening to `danger-solid-hover`, the same in both themes; quiet discard controls signal danger on hover and keyboard focus. Selection and focus keep their own cues without promoting a control to primary.
 
 ### Chips
-Small rectangular tags use neutral fill, short padding and compact type. Hover or active filter states use the soft accent and teal text. Long labels truncate rather than widening the navigation drawer.
+Small rectangular tags use the small 4px radius, the neutral `control-hover` fill with `control-ink` text, short padding and compact type. Card tags and the sidebar quick-filter tags share this treatment. Hover or active filter states use the soft accent and teal text (sidebar tags add a `focus` border). Active filter chips use the same 4px radius. Long labels truncate rather than widening the navigation drawer. On phones and coarse pointers, card tags keep their compact look but extend their hit area to 44px tall with a transparent block border offset by a matching negative margin; when tags wrap, neighboring rows share the space between them.
 
 ### Segmented control
 
@@ -263,7 +293,17 @@ Tab enters the native radio group. Arrow keys switch destinations and slide the 
 
 ### Capture status
 
-Bookmark capture states use compact rounded badges with a text label and an icon: teal Captured, amber Queued / Saving…, red Capture failed, and neutral Not captured. Only Saving… rotates a small ring to indicate active capture. Reduced motion keeps the ring still and preserves the label. Light and dark themes use tinted backgrounds with readable semantic foregrounds; badge placement and card actions remain unchanged.
+Library cards in grid and list views render capture status through one component (`CaptureStatus`); the reader's state panel reuses the same ink and soft tokens, icons and spinner at 20px. Each badge state is a rounded pill with a 14px outline icon (2px stroke), a visible label in label type, and a tooltip that explains the state. Ink and tint come from the `status-*` / `status-*-soft` token pairs, defined for light and dark in `style.css`.
+
+| Status | Token pair | Icon | Motion |
+| --- | --- | --- | --- |
+| Waiting to capture (`pending`) | `status-pending` | spinner | rotates |
+| Saving… (`processing`) | `status-pending` | spinner | rotates |
+| Captured (`ready`) | `status-ready` | circle-check | none |
+| Capture failed (`failed`) | `status-failed` | circle-alert | none |
+| Not captured (no status) | `status-neutral` | circle-dashed | none |
+
+In-progress states share one spinner (900ms linear turn); the label, not the motion, distinguishes waiting from saving. Under `prefers-reduced-motion: reduce` the spinner is replaced by a still clock icon. The label text stays the single source of meaning: icons are decorative (`aria-hidden`), never shown alone, and color is never the only signal. The underlying status values (`pending`, `processing`, `ready`, `failed`) are unchanged; displayed wording lives in one label map. The tooltip (`title`) only adds detail for pointer users; touch and keyboard users rely on the visible label. Badge placement and card actions remain unchanged.
 
 ### Toasts
 
@@ -275,7 +315,7 @@ within 560px or the viewport minus 32px. The centered bottom position respects
 the safe area and moves above the library selection bar.
 
 Informational feedback uses the info icon in `muted`; errors use a stronger treatment: `--toast-bad-bg` fill, a `--toast-bad-line` border, a filled round warning badge and a solid action button with `--toast-bad-on` text. Favorite feedback retains its star, filled
-when added, using `accent` in light mode and `focus` in dark mode. Every toast
+when added, using the `favorite` color in both themes, as on bookmark cards. Every toast
 action uses the same 44px minimum target, 6px radius, `accent-soft` background
 and `accent` foreground (`focus` in dark mode), with `control-hover` on hover
 and a visible `focus` outline. Preserve the existing durations, focus pause,
@@ -296,14 +336,18 @@ Grid bookmark cards use the 18px card radius, white background, a line border an
 ### Inputs / Fields
 Field boundaries use control-line (#7f8a9d) in light mode and #6b778b in dark mode, providing at least 3:1 against their adjacent field surfaces. Quiet separators keep the line token. Fields retain the control radius and (10px 12px) padding. Focus has a (2px) outline and (2px) offset. Search applies its outline around the complete search container. Read-only fields use the surface fill; form errors appear inline in danger text. Bookmark fields validate the server’s UTF-8 size limits before submission and identify the field to correct. Network/session failures give recovery instructions while retaining unsaved work.
 
+Checkboxes are native 15px inputs tinted with `accent-color: var(--accent)`; `color-scheme` themes their unchecked box. Each sits in a label with its text, which grows to a 44px target on phones.
+
 Collection name fields show a red message only when the server UTF-8 limit is exceeded.
+
+Text disclosures (bookmark description and notes, session details, backup diagnostics, API docs access) hide the native marker and lead with the authored chevron-right icon at 16px, rotated 90° when open over 160ms (immediate with reduced motion).
 
 Single-choice selectors use the same field boundary and an authored chevron. Their option panels use the active theme's paper, ink, line and accent-soft tokens, a compact radius and a restrained shadow. The current choice is identified by a teal check and selection treatment; focus is visible independently. Collection choices retain their hierarchy, and long lists scroll within the available space. Menus stay reachable within dialogs, the extension popup and phone viewports, with at least 44px option targets on phones. Keyboard and assistive-technology users can identify, open, navigate and dismiss each selector. The extension's tag suggestions follow the same theme-matched menu vocabulary while retaining free-form tag entry.
 
 Authenticator setup pairs a QR code on white with a labeled, read-only manual key. Recovery codes use selectable, scrollable text in a bordered surface, with a copy action and a manual-selection fallback.
 
 ### Navigation
-The floating navigation panel combines outline icons, sentence-case labels and compact counts. Its Pocketmark mark is the canonical `internal/webui/static/icon.svg`: a lowercase “p” on a teal square, with the same fixed brand colors in both themes. Initialization, sign-in/MFA, navigation, settings, API documentation, favicon/installable app, the Chrome extension and README reuse this asset. Preserve each surface’s existing mark dimensions and use empty alternative text beside the Pocketmark name. Active navigation uses the soft teal and stronger text.
+The floating navigation panel combines outline icons, sentence-case labels and compact counts. Its Pocketmark mark is the canonical `internal/webui/static/icon.svg`: a lowercase “p” on a teal square, with the same fixed brand colors in both themes. Initialization, sign-in/MFA, navigation, settings, API documentation, favicon/installable app, the Chrome extension and README reuse this asset. `scripts/sync_ui_assets.py` renders it to `favicon.ico` and, with square corners because iOS rounds them itself, `apple-touch-icon.png`. Preserve each surface’s existing mark dimensions and use empty alternative text beside the Pocketmark name. Active navigation uses the soft teal and stronger text.
 
 On desktop, resting the pointer at the left edge for 160ms opens navigation over the library. Leaving gives the pointer 320ms to return before the panel starts closing. The header menu opens it immediately, keyboard focus keeps it visible and Escape dismisses it. Pinning the panel reserves its width and persists in the browser. On smaller screens and touch devices, the header opens a modal drawer. Its close button, Escape, backdrop and destination choices dismiss it. The panel eases into view over 320ms and out over 260ms. Reduced motion skips the slide. Smaller screens give controls more height.
 
@@ -315,9 +359,9 @@ Tags has a primary navigation entry. Keep up to 12 most-used tags as quick filte
 ### Navigation, scope and drafts
 Bookmark and bulk tag fields show each selected tag in a compact bordered chip with a labeled remove button. The field wraps and grows to keep every selected tag visible, including long names; it has no internal scrolling or truncation. Frequent existing tags appear on focus and the full directory is searched as the user types. Suggestions show bookmark counts, exclude tags already present, and support arrow keys, Enter and Escape. New tags can be committed with Enter, commas or by leaving the field. Backspace in an empty search focuses the last remove button. Results are bounded and suggestion failures leave manual entry available.
 
-The library URL preserves the destination, search, selected tags, sorting, pagination and tag-directory state. Back/Forward and reload restore that context, including scroll position from browser history. The heading and breadcrumb name the current destination. Selecting a tag narrows its results to bookmarks matching every selected tag. Bookmark tags, frequent tags and directory entries show selected tags with a check and a soft teal background.
+The library URL preserves the destination, search, selected tags, sorting, pagination, page size and tag-directory state. Back/Forward and reload restore that context, including scroll position from browser history. The heading and breadcrumb name the current destination. Selecting a tag narrows its results to bookmarks matching every selected tag. Bookmark tags, frequent tags and directory entries show selected tags with a check and a soft teal background.
 
-Show active filters between the quick filters and the results toolbar, including when the result list is empty. Give each selected tag a teal chip with its full name and a close icon. A neutral chip identifies the active search. Each chip is one removal button. Chips wrap on narrow screens and provide 44px phone targets. Removing a tag focuses the next chip, the previous chip, or the library heading when all filters are gone.
+Show active filters between the quick filters and the results toolbar, including when the result list is empty. Give each selected tag a teal chip with its full name and a close icon. A neutral chip identifies the active search, and another the selected capture status. Each chip is one removal button. Chips wrap on narrow screens and provide 44px phone targets. Removing a tag focuses the next chip, the previous chip, or the library heading when all filters are gone. Removing the status chip focuses the status selector.
 
 Selection summaries show the total selected count. Bulk panels initialize a fresh form for the action chosen in the floating bar or phone sheet.
 
@@ -327,7 +371,7 @@ In grid view, Favorite sits at the right of the card header; in list view, it re
 
 Opening a bookmark displays its article in a right-hand reader panel. Lead with the article title, then the source and reading time when available. Align the title, divider and article on the same reading column. Give section headings, quotations, figures and captions distinct spacing. Images can be enlarged. Code has copy and line-wrap actions. Use captured text when a rich copy is unavailable.
 
-Show capture failures in a compact panel beneath the title. Group the status icon, known cause and retry action together. Keep any previously saved article or files accessible. Queued captures offer a status check. If there is no article or capture in progress, show one empty-state label. The toolbar provides access to the original page for web bookmarks.
+Show capture failures in a compact panel beneath the title. Group the status icon, known cause and retry action together. Keep any previously saved article or files accessible. Captures that are waiting or in progress offer a status check. If there is no article or capture in progress, show one empty-state label. The toolbar provides access to the original page for web bookmarks.
 
 ### Settings
 
@@ -340,13 +384,13 @@ The Backup & restore panel opens on the schedule, destination, retention and rec
 
 Every destination shares the Pocketmark header, its theme switch and a return to the library. On desktop a flush 280px grouped rail on the `sidebar` token sits below the sticky 64px paper header, which keeps its bottom rule. It scrolls independently on short screens. At 900px and below, the 58px header and Overview breadcrumb give access to the index. The active section has a shareable URL and survives reload and browser history. Returning to the library restores its filters and scroll position.
 
-Use a single page title, styled like the library title (34px at weight 700 on desktop, 26px on phones), with compact 13px navigation and metadata labels. Phone controls have 44px targets and fields use 16px text. Scoped settings styles share the library’s palette, type and brand dimensions. Keyboard navigation moves focus to the destination title.
+Every Settings section, guides and features alike, sits on the same `--desk-canvas` ground with the same workspace padding and column. Use a single page title, styled like the library title (34px at weight 700 on desktop, 26px on phones), with compact 13px navigation and metadata labels. Phone controls have 44px targets and fields use 16px text. Scoped settings styles share the library’s palette, type and brand dimensions. Keyboard navigation moves focus to the destination title.
 
 Password and Account security show sign-in details in rows with a related action at the end of each row. Change password opens a dialog with current, new and confirmation fields, individual visibility controls and live feedback. Password composition suggestions are optional. Account security groups password, authenticator and recovery codes. Authenticator replacement and code regeneration each open their own verification flow. Keep newly issued recovery codes accessible until the owner dismisses them. Protect pending changes and clear credentials on departure.
 
 Sessions groups the current browser separately from other browsers. Show the browser, last activity and recorded sign-in IP on each card. Session details disclose sign-in time, expiry and the raw browser description. Confirm sign-out with the selected browser’s name. Keep refresh and the current browser’s inactivity timeout alongside the list.
 
-API keys shows capacity, the next active key to expire, status filters and a search by name or role. The table displays name, role, last activity, status and actions. Phones use labeled stacked rows. A detail panel groups permissions, expiry, rename, rotation and revocation. The status switch controls access. Revocation becomes available after disabling the key and requires confirmation. Create key offers Reader, Editor, Sync and Full Access with a permissions description and expiry choices. Show a newly issued key once in a copyable, initially masked field.
+API keys shows capacity, the next active key to expire, status filters and a search by name or role. The table displays name, role, last activity, status and actions. Phones use labeled stacked rows. A detail panel groups permissions, expiry, rename, rotation and revocation. The status switch controls access. Revocation becomes available after disabling the key and requires confirmation. Create key offers Reader, Editor, Sync and Full Access with a permissions description and expiry choices. Show a newly issued key once in a copyable, initially masked field. API key surfaces use the shared theme tokens; role badges keep one hue per role: Editor uses the success teal, Full Access the `status-pending` amber, and Sync (green) and Reader (blue) use the only local role hues, declared with light and dark values in `keys.css`.
 
 Entering Settings settles the workspace 12px from the right over 220ms with a light fade, paired with a 180ms navigation fade. Initial loads and section changes remain still; leaving cancels the entrance. Focus and controls update immediately. Reduced motion skips both effects.
 
@@ -364,7 +408,7 @@ The bookmark editor keeps its heading and save/cancel footer visible around a sc
 
 The bookmark editor offers an unchecked **Save an HTML copy** option for website bookmarks. Capture starts after metadata is saved, reports partial failure without undoing the bookmark, and offers a capture-only retry. Standalone files hide this option. Saved files in the reader focus on attachments and previews; PDF capture stays in the Chrome extension.
 
-Dialogs use theme-matched panels, a dimmed backdrop, labeled headings and separated footer actions. The reader keeps its toolbar above a scrolling article with a comfortable line length. Fit to page fills the Pocketmark viewport and appends the current bookmark to the library breadcrumb. The return control and Escape restore the side panel at the current reading position. Notes and Highlights share a companion pane on wide screens and a separate view on narrow screens. Highlight excerpts retain their saved colors.
+Dialogs use theme-matched panels, a dimmed backdrop, labeled headings and separated footer actions; footer buttons keep the shared 36px button height on desktop and grow to 44px on phones. The reader keeps its toolbar above a scrolling article with a comfortable line length. Fit to page fills the Pocketmark viewport and appends the current bookmark to the library breadcrumb. The return control and Escape restore the side panel at the current reading position. Notes and Highlights share a companion pane on wide screens and a separate view on narrow screens. Highlight excerpts retain their saved colors.
 
 ## Do's and Don'ts
 

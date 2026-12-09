@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -22,16 +23,23 @@ import (
 
 const runSecret = "run-test-server-secret-0123456789abcdef"
 
-// memoryRemote is an in-memory ObjectStore with one version per key.
+// memoryRemote is an in-memory ObjectStore with one version per key. The
+// destination check before each run writes probe objects; puts, putErr,
+// deleteErr, corrupt and afterPut apply to backup objects only, and probeErr
+// fails the probe write.
 type memoryRemote struct {
 	mu        sync.Mutex
 	objects   map[string][]byte
 	versions  map[string]string
 	next      int
 	puts      int
+	probes    int
 	putErr    error
+	probeErr  error
 	deleteErr error
-	corrupt   bool
+	// probeDeleteErr fails the deletion of probe objects.
+	probeDeleteErr error
+	corrupt        bool
 	// afterPut runs once the object is stored, before Put returns. It runs
 	// with mu held, so it may change fields but must not call other methods.
 	afterPut func()
@@ -44,9 +52,16 @@ func newMemoryRemote() *memoryRemote {
 func (m *memoryRemote) Put(_ context.Context, key string, r io.Reader, n int64) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.puts++
-	if m.putErr != nil {
-		return "", m.putErr
+	if isProbe(key) {
+		m.probes++
+		if m.probeErr != nil {
+			return "", m.probeErr
+		}
+	} else {
+		m.puts++
+		if m.putErr != nil {
+			return "", m.putErr
+		}
 	}
 	data, err := io.ReadAll(r)
 	if err != nil {
@@ -57,7 +72,7 @@ func (m *memoryRemote) Put(_ context.Context, key string, r io.Reader, n int64) 
 	}
 	m.next++
 	m.objects[key], m.versions[key] = data, fmt.Sprintf("v%d", m.next)
-	if m.afterPut != nil {
+	if m.afterPut != nil && !isProbe(key) {
 		m.afterPut()
 		if m.putErr != nil {
 			return "", m.putErr
@@ -74,7 +89,7 @@ func (m *memoryRemote) Open(_ context.Context, key, version string) (io.ReadClos
 		return nil, minio.ErrorResponse{Code: "NoSuchKey", StatusCode: 404}
 	}
 	data = bytes.Clone(data)
-	if m.corrupt {
+	if m.corrupt && !isProbe(key) {
 		data[len(data)-1] ^= 0xff
 	}
 	return io.NopCloser(bytes.NewReader(data)), nil
@@ -90,8 +105,11 @@ func (m *memoryRemote) Version(_ context.Context, key string) (string, bool, err
 func (m *memoryRemote) Delete(_ context.Context, key, version string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.deleteErr != nil {
+	if m.deleteErr != nil && !isProbe(key) {
 		return m.deleteErr
+	}
+	if m.probeDeleteErr != nil && isProbe(key) {
+		return m.probeDeleteErr
 	}
 	if version != m.versions[key] {
 		return fmt.Errorf("delete of %s at stale version %q", key, version)
@@ -102,6 +120,8 @@ func (m *memoryRemote) Delete(_ context.Context, key, version string) error {
 }
 
 func (m *memoryRemote) Close() {}
+
+func isProbe(key string) bool { return strings.Contains(key, "/.probe/") }
 
 func (m *memoryRemote) has(key string) bool {
 	m.mu.Lock()
@@ -328,9 +348,13 @@ func TestRunRetriesTemporaryFailureThenResumesAtRetention(t *testing.T) {
 	}
 	f.remote.deleteErr = nil
 	f.exec("UPDATE backup_runs SET due=now() WHERE id=$1", retry.ID)
+	probes := f.remote.probes
 	resumed := f.run(false, nil)
 	if resumed.ID != retry.ID || resumed.Status != "succeeded" || resumed.Attempt != 2 {
 		t.Fatal(resumed.ID, resumed.Status, resumed.Attempt, resumed.Diagnostic)
+	}
+	if f.remote.probes != probes {
+		t.Fatal("resume of a verified copy checked the destination again")
 	}
 	if f.remote.puts != puts+1 || f.remote.has(old.ObjectKey) {
 		t.Fatal("resume did not continue at retention", f.remote.puts-puts)
@@ -393,5 +417,49 @@ func TestRunStopsWhenCancelled(t *testing.T) {
 	})
 	if run.Status != "cancelled" || f.remote.puts != 0 {
 		t.Fatal(run.Status, run.Diagnostic)
+	}
+}
+
+func TestRunChecksDestinationBeforeSnapshot(t *testing.T) {
+	f := newRunFixture(t, 7)
+	f.remote.probeErr = minio.ErrorResponse{Code: "AccessDenied", StatusCode: 403}
+	failed := f.run(true, nil)
+	if failed.Status != "failed" || failed.Stage != "prepare" || failed.Diagnostic["operation"] != "PutObject" || failed.Diagnostic["error_code"] != "AccessDenied" {
+		t.Fatalf("status=%s stage=%s diagnostic=%v", failed.Status, failed.Stage, failed.Diagnostic)
+	}
+	if f.remote.puts != 0 || f.count("backup_pending") != 0 || len(f.remote.objects) != 0 {
+		t.Fatal("run built or uploaded an archive to an unusable destination")
+	}
+	// An unreachable destination is temporary: the run retries.
+	f.remote.probeErr = minio.ErrorResponse{Code: "ServiceUnavailable", StatusCode: 503}
+	if retry := f.run(true, nil); retry.Status != "retry" || retry.Stage != "prepare" {
+		t.Fatal(retry.Status, retry.Stage, retry.Diagnostic)
+	}
+}
+
+func TestRunRemovesDestinationProbe(t *testing.T) {
+	f := newRunFixture(t, 7)
+	if run := f.run(true, nil); run.Status != "succeeded" {
+		t.Fatal(run.Status, run.Diagnostic)
+	}
+	if f.remote.probes != 1 || len(f.remote.objects) != 1 {
+		t.Fatal("probe was skipped or left behind", f.remote.probes, len(f.remote.objects))
+	}
+}
+
+func TestRunContinuesWhenProbeCannotBeDeleted(t *testing.T) {
+	f := newRunFixture(t, 7)
+	f.remote.probeDeleteErr = minio.ErrorResponse{Code: "AccessDenied", StatusCode: 403}
+	if run := f.run(true, nil); run.Status != "succeeded" || run.VerifiedAt == nil {
+		t.Fatal(run.Status, run.Stage, run.Diagnostic)
+	}
+	if len(f.remote.objects) != 2 {
+		t.Fatal("expected the backup and the undeletable probe", len(f.remote.objects))
+	}
+	// A temporary deletion failure still stops the run before the snapshot.
+	f.remote.probeDeleteErr = minio.ErrorResponse{Code: "ServiceUnavailable", StatusCode: 503}
+	puts := f.remote.puts
+	if run := f.run(true, nil); run.Status != "retry" || run.Stage != "prepare" || run.Diagnostic["operation"] != "DeleteObject" || f.remote.puts != puts {
+		t.Fatal(run.Status, run.Stage, run.Diagnostic, f.remote.puts-puts)
 	}
 }

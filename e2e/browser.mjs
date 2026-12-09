@@ -1147,9 +1147,9 @@ try {
   await page.locator('#account-save').click();
   await page.locator('#account-dialog').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#account-password').inputValue(), '');
-  assert.equal((await page.request.post(new URL('/api/reauth', base).href, { data: {password: nextPassword} })).status(), 200);
   await page.locator('#account-edit-username').click();
   await page.locator('#account-username').fill('renamed-owner');
+  await page.locator('#account-current').fill(nextPassword);
   await page.locator('#account-password').fill(nextPassword);
   const heldRename = await holdResponse(page, '/api/account');
   await page.locator('#account-save').click();

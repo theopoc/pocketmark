@@ -76,7 +76,7 @@
   padding: 8px 11px;
   margin: 0;
   border: 1px solid var(--control-line);
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--paper);
   color: var(--ink);
   font: 400 14px/1.45 var(--font-ui);
@@ -111,7 +111,7 @@
   display: block;
   padding: 11px 12px 10px;
   border: 1px solid var(--control-border);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--paper);
   height: 100%;
 }
@@ -178,7 +178,7 @@
   line-height: 1.5;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 6px;
 }
 #key-dialog .akd-expiries {
   display: grid;
@@ -320,7 +320,7 @@
   border: 0;
   border-left: 1px solid var(--line);
   border-radius: 24px 0 0 24px;
-  box-shadow: -12px 0 42px rgb(13 18 32 / 0.11);
+  box-shadow: -12px 0 40px #10182820;
 }
 #key-dialog[open]:has(.ak-inspector) {
   display: flex;
@@ -419,7 +419,7 @@
   padding: 5px 7px;
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   color: var(--secondary-link);
   font: 600 13px/1.4 var(--font-ui);
 }
@@ -497,7 +497,7 @@
   padding: 13px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
 }
 .ak-inspector .aki-role-icon {
   flex: none;

@@ -96,7 +96,7 @@ depends on their contents. HTML navigation, API responses, credentials, captures
 and attachments stay outside this cache. Keep the existing CSP and sandboxed
 preview boundaries; compilation does not authorize inline scripts or evaluation.
 
-## Verification and CI
+## Verification
 
 Run the four contributor Make commands. `make test` includes the existing feature
 regressions and React view tests; `make check` also checks frontend source quality.
@@ -113,11 +113,8 @@ The selection journey uses the platform’s additive click (Command on macOS, Co
 
 For visual comparisons, [the fidelity journey](../e2e/fidelity.mjs) reads `E2E_FIXTURE_FILE` with a populated disposable loopback instance and its browser storage state. Set `E2E_EVIDENCE_DIR` to a fresh directory for each build and `E2E_REFERENCE_DIR` to the completed base run when comparing. Check that the expected view is ready and its screenshot was written before recording a comparison.
 
-Quality, Tests, native Build and Go CodeQL extraction all compile frontend assets.
-The amd64 Build job exercises its compiled binary in Chromium before it becomes
-a release input. Security audits the locked frontend inventory; Renovate checks
-updates separately. Docker builds assets in a Node build stage and copies only
-static output into the Go build; releases keep reusing validated binaries.
+Docker builds assets in a Node build stage and copies only static output into
+the Go build.
 The nested `frontend/go.mod` keeps Go examples inside npm tooling out of the
 application's recursive Go checks; it introduces no Go runtime dependency.
 

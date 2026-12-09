@@ -266,12 +266,12 @@ function create(
     $("bulk-description").textContent =
       action === "delete"
         ? "Their saved content will also be deleted. This cannot be undone."
-        : "Queue a new capture for each selected bookmark.";
+        : "Capture each selected bookmark again. They run one at a time.";
     $("bulk-apply").textContent =
       {
         move: "Move here",
         tags: "Replace tags",
-        capture: "Queue captures",
+        capture: "Refresh captures",
         delete: `Delete ${scope}`,
       }[action] || "Apply";
     $("bulk-apply").className =
@@ -429,7 +429,7 @@ function create(
         ).focus();
         const message =
           action === "capture"
-            ? "Capture requests queued."
+            ? `${bookmarks(ids.length)} waiting to capture.`
             : action === "read"
               ? `${bookmarks(ids.length)} marked as ${value ? "read" : "unread"}.`
               : action === "favorite"

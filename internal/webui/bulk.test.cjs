@@ -172,3 +172,12 @@ test("the shipped shell exposes every desktop action and caches bulk without pri
   assert.ok(!html.includes('id="bulk-more"')); assert.ok(!html.includes('id="bulk-action"')); assert.ok(!html.includes('id="delete-selection-dialog"'));
   require("./bundle-helper.cjs").assertBundledModule("bulk");
 });
+test("bulk capture says the selected bookmarks are waiting to capture", async () => {
+  const e = setup(async () => ({}));
+  e.bulk.select(e.link(1), true); e.bulk.select(e.link(2), true); await e.open("capture");
+  assert.equal(e.get("bulk-apply").textContent, "Refresh captures");
+  assert.doesNotMatch(e.get("bulk-description").textContent, /queue/i);
+  await e.submit();
+  assert.equal(e.calls[0].body.action, "capture");
+  assert.ok(e.notices.some(([message]) => message === "2 bookmarks waiting to capture."));
+});

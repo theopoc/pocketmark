@@ -1,5 +1,47 @@
 # Changelog
 
+## [3.2.0](https://github.com/theopoc/pocketmark/compare/v3.1.0...v3.2.0) (2026-12-06)
+
+
+### Features
+
+* **security:** drop the password confirmation dialog ([#269](https://github.com/theopoc/pocketmark/issues/269)) ([1078e96](https://github.com/theopoc/pocketmark/commit/1078e9657a4cf79f65a3ba4fd36b720d9ce7915b))
+* **ui:** serve favicon.ico and an iOS touch icon ([#270](https://github.com/theopoc/pocketmark/issues/270)) ([ecfa4fb](https://github.com/theopoc/pocketmark/commit/ecfa4fb955cb76ca91ed3194ae44829c407b9201))
+
+
+### Bug Fixes
+
+* **backup:** check the S3 destination before building the archive ([#268](https://github.com/theopoc/pocketmark/issues/268)) ([0d5f07b](https://github.com/theopoc/pocketmark/commit/0d5f07be62f6e26575c960449e2575851b6964a1))
+* **ui:** bring the interface back in line with DESIGN.md ([#271](https://github.com/theopoc/pocketmark/issues/271)) ([55390c0](https://github.com/theopoc/pocketmark/commit/55390c01a45dacb3576b94c2a08781b6abea26fa))
+* **ui:** give pagination buttons a 44px touch target on phones ([#266](https://github.com/theopoc/pocketmark/issues/266)) ([3cd5888](https://github.com/theopoc/pocketmark/commit/3cd58888e69cda9710b22001beef21582ab4bc0f))
+* **ui:** resolve low-severity DESIGN.md conformity findings ([#272](https://github.com/theopoc/pocketmark/issues/272)) ([9c5a9d9](https://github.com/theopoc/pocketmark/commit/9c5a9d9649a76a23b358e99674e41ec640dba706))
+
+## [3.1.0](https://github.com/theopoc/pocketmark/compare/v3.0.0...v3.1.0) (2026-12-05)
+
+
+### Features
+
+* **ai-tagging:** let the owner customize the tagging prompt ([#264](https://github.com/theopoc/pocketmark/issues/264)) ([e7a3629](https://github.com/theopoc/pocketmark/commit/e7a3629082206ed98a09a41733bb9ecf866c864d))
+* **library:** choose how many bookmarks to show per page ([#262](https://github.com/theopoc/pocketmark/issues/262)) ([0b3e698](https://github.com/theopoc/pocketmark/commit/0b3e698b2ef1b8121938a591b1ed952046bd2209))
+* **library:** filter bookmarks by capture status ([#263](https://github.com/theopoc/pocketmark/issues/263)) ([044c69c](https://github.com/theopoc/pocketmark/commit/044c69ceb5424a5854bddcd0b4bb207c24d424d4))
+* **ui:** show capture status with spinner and status tokens ([#260](https://github.com/theopoc/pocketmark/issues/260)) ([0c0723b](https://github.com/theopoc/pocketmark/commit/0c0723b8baceb6257edc8e0aaaedce9e8a465550))
+
+
+### Bug Fixes
+
+* **ui:** label pending captures "Waiting to capture" ([#261](https://github.com/theopoc/pocketmark/issues/261)) ([1a3dd6e](https://github.com/theopoc/pocketmark/commit/1a3dd6e26ad209b49a563c6db7318d04346c7791))
+
+## [3.0.0](https://github.com/theopoc/pocketmark/compare/v2.1.2...v3.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove CI and release pipeline ([#255](https://github.com/theopoc/pocketmark/issues/255))
+
+### Miscellaneous Chores
+
+* remove CI and release pipeline ([#255](https://github.com/theopoc/pocketmark/issues/255)) ([b4615fc](https://github.com/theopoc/pocketmark/commit/b4615fc21b01ca3815cccfa1a0d47647cc9415db))
+
 ## [2.1.2](https://github.com/theopoc/pocketmark/compare/v2.1.1...v2.1.2) (2026-12-02)
 
 

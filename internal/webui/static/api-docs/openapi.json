@@ -3,7 +3,7 @@
   "info": {
     "title": "Pocketmark HTTP API",
     "version": "1.0.0",
-    "description": "Native API for your personal bookmark library. JSON errors have an error field. Operational failures use 500, 503 (unavailable storage/authentication), or 502/504 (upstream failure/timeout). X-Request-ID correlates responses with server diagnostics. Invalid credentials remain 401; validation remains 4xx. Browser requests use the existing owner session automatically; integrations send `Authorization: Bearer <key>`. Named keys cannot manage the account, API keys or full backups. First-run setup, login and health are public. Mutations enforce same-origin browser checks; configure POCKETMARK_ORIGIN to the exact public origin behind a reverse proxy. Limits measured in bytes are UTF-8 byte limits, not character counts. At most eight concurrent library requests; excess work returns 503. “Try it out” performs real operations on this instance. WebDAV /dav/ and removed Linkwarden compatibility routes are outside this reference. Public authentication has two separate slots and a five-second POST body deadline. /healthz has separate readiness slots and /metrics separate scrape slots; /livez checks process liveness independently. All HTTP requests except GET/HEAD health probes share a per-client token bucket: 10 requests/second, burst 100 by default (POCKETMARK_RATE_LIMIT and POCKETMARK_RATE_BURST). IPv6 clients share a /64. Rejection occurs before authentication/body reads and returns 429 with Retry-After. At most 256 sources are tracked; new sources fail closed at capacity. State resets on restart. Trusted forwarding requires POCKETMARK_TRUSTED_PROXIES. Security controls: owner-only actions, five-minute password confirmation, scoped expiring API keys, immediate key rotation and revocable browser sessions. WebDAV nonstandard methods are described by x-webdav-methods; they are not native OAS operations."
+    "description": "Native API for your personal bookmark library. JSON errors have an error field. Operational failures use 500, 503 (unavailable storage/authentication), or 502/504 (upstream failure/timeout). X-Request-ID correlates responses with server diagnostics. Invalid credentials remain 401; validation remains 4xx. Browser requests use the existing owner session automatically; integrations send `Authorization: Bearer <key>`. Named keys cannot manage the account, API keys or full backups. First-run setup, login and health are public. Mutations enforce same-origin browser checks; configure POCKETMARK_ORIGIN to the exact public origin behind a reverse proxy. Limits measured in bytes are UTF-8 byte limits, not character counts. At most eight concurrent library requests; excess work returns 503. “Try it out” performs real operations on this instance. WebDAV /dav/ and removed Linkwarden compatibility routes are outside this reference. Public authentication has two separate slots and a five-second POST body deadline. /healthz has separate readiness slots and /metrics separate scrape slots; /livez checks process liveness independently. All HTTP requests except GET/HEAD health probes share a per-client token bucket: 10 requests/second, burst 100 by default (POCKETMARK_RATE_LIMIT and POCKETMARK_RATE_BURST). IPv6 clients share a /64. Rejection occurs before authentication/body reads and returns 429 with Retry-After. At most 256 sources are tracked; new sources fail closed at capacity. State resets on restart. Trusted forwarding requires POCKETMARK_TRUSTED_PROXIES. Security controls: owner-only actions, five-minute password confirmation for credential changes, scoped expiring API keys, immediate key rotation and revocable browser sessions. WebDAV nonstandard methods are described by x-webdav-methods; they are not native OAS operations."
   },
   "servers": [
     {
@@ -437,7 +437,7 @@
           }
         },
         "x-owner-only": true,
-        "description": "Changes owner credentials and revokes old sessions. A fully authenticated browser receives a replacement session.",
+        "description": "Changes owner credentials and revokes old sessions. A fully authenticated browser receives a replacement session. Browser sessions require password confirmation within five minutes; otherwise 403 with code reauth_required, before any action. Use POST /api/reauth then retry.",
         "requestBody": {
           "required": true,
           "description": "4 KiB JSON limit. Username 1–120 bytes; password 12–1024 bytes. Password sign-in cannot be disabled.",
@@ -545,7 +545,7 @@
           }
         },
         "x-owner-only": true,
-        "description": "Owner only: a signed-in owner session is required. Named API keys receive 403. Defaults to read only and no expiry. Permissions and expiry are immutable; create a replacement key to change them. Migrated keys retain full library permissions and no expiry. Browser sessions require password confirmation within five minutes; otherwise 403 with code reauth_required, before any action. Use POST /api/reauth then retry.",
+        "description": "Owner only: a signed-in owner session is required. Named API keys receive 403. Defaults to read only and no expiry. Permissions and expiry are immutable; create a replacement key to change them. Migrated keys retain full library permissions and no expiry.",
         "requestBody": {
           "required": true,
           "description": "4 KiB JSON limit. At most 32 keys per instance.",
@@ -561,8 +561,7 @@
           {
             "ownerSession": []
           }
-        ],
-        "x-reauthentication-required": true
+        ]
       }
     },
     "/api/tokens/{id}": {
@@ -616,8 +615,7 @@
           }
         },
         "x-owner-only": true,
-        "description": "Disable the key before revoking it. DELETE returns 409 while the key is active. Revocation takes effect immediately. Owner session required; named keys are forbidden. Browser sessions require password confirmation within five minutes; otherwise 403 with code reauth_required, before any action. Use POST /api/reauth then retry.",
-        "x-reauthentication-required": true,
+        "description": "Disable the key before revoking it. DELETE returns 409 while the key is active. Revocation takes effect immediately. Owner session required; named keys are forbidden.",
         "security": [
           {
             "ownerSession": []
@@ -680,7 +678,7 @@
           }
         },
         "x-owner-only": true,
-        "description": "Owner only: a signed-in owner session is required. Named API keys receive 403. Disabling blocks subsequent API and WebDAV authentication; reactivation restores access with the same key. Revoked keys cannot be reactivated. Supply name, active, or both. Renaming preserves the credential, creation date and usage history and does not reactivate a disabled key. Owner session required; named keys are forbidden. Browser sessions require password confirmation within five minutes; otherwise 403 with code reauth_required, before any action. Use POST /api/reauth then retry.",
+        "description": "Owner only: a signed-in owner session is required. Named API keys receive 403. Disabling blocks subsequent API and WebDAV authentication; reactivation restores access with the same key. Revoked keys cannot be reactivated. Supply name, active, or both. Renaming preserves the credential, creation date and usage history and does not reactivate a disabled key. Owner session required; named keys are forbidden.",
         "requestBody": {
           "required": true,
           "description": "4 KiB JSON limit.",
@@ -716,7 +714,6 @@
             }
           }
         },
-        "x-reauthentication-required": true,
         "security": [
           {
             "ownerSession": []
@@ -1205,6 +1202,21 @@
             }
           },
           {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Selects bookmarks in one capture state. Omit for every state; other values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "processing",
+                "ready",
+                "failed"
+              ]
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -1213,6 +1225,18 @@
               "type": "integer",
               "default": 1,
               "maximum": 1000000
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "description": "Bookmarks per page. Values outside 1–200 return 400.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 40
             }
           },
           {
@@ -1563,7 +1587,7 @@
             "$ref": "#/components/responses/ServerError"
           },
           "202": {
-            "description": "Capture queued",
+            "description": "Capture accepted; the bookmark is pending until the capture worker starts it",
             "content": {
               "application/json": {
                 "schema": {
@@ -1591,7 +1615,7 @@
             "$ref": "#/components/responses/429"
           }
         },
-        "description": "No request body. A processing bookmark or standalone file returns 404. When the worker is disabled the job remains queued. Allowed API key profiles: capture, full.",
+        "description": "No request body. A processing bookmark or standalone file returns 404. When the worker is disabled the bookmark stays pending. Allowed API key profiles: capture, full.",
         "x-api-key-profiles": [
           "capture",
           "full"
@@ -2939,8 +2963,7 @@
           }
         },
         "x-owner-only": true,
-        "description": "Owner only: a signed-in owner session is required. Named API keys receive 403. Includes captures, attachments, annotations and account settings. Keep the server secret separately. Restore into an empty data directory while the server is stopped, following RESTORE.txt. Owner session required; named keys are forbidden. Browser sessions require password confirmation within five minutes; otherwise 403 with code reauth_required, before any action. Use POST /api/reauth then retry.",
-        "x-reauthentication-required": true,
+        "description": "Owner only: a signed-in owner session is required. Named API keys receive 403. Includes captures, attachments, annotations and account settings. Keep the server secret separately. Restore into an empty data directory while the server is stopped, following RESTORE.txt. Owner session required; named keys are forbidden.",
         "security": [
           {
             "ownerSession": []
@@ -3129,7 +3152,7 @@
           "Account & keys"
         ],
         "summary": "Set this browser’s inactivity timeout",
-        "description": "Browser cookie required. Allowed minutes: 15, 60, 1440, or 0 to disable inactivity expiry. Seven-day absolute expiry remains. New sessions default to 1440; legacy sessions retain absolute expiry only. Each authenticated HTTP request counts as activity, including background refresh. Body limit: 1 KiB. Owner session required; named keys are forbidden. Browser sessions require password confirmation within five minutes; otherwise 403 with code reauth_required, before any action. Use POST /api/reauth then retry.",
+        "description": "Browser cookie required. Allowed minutes: 15, 60, 1440, or 0 to disable inactivity expiry. Seven-day absolute expiry remains. New sessions default to 1440; legacy sessions retain absolute expiry only. Each authenticated HTTP request counts as activity, including background refresh. Body limit: 1 KiB. Owner session required; named keys are forbidden.",
         "responses": {
           "5XX": {
             "$ref": "#/components/responses/ServerError"
@@ -3192,7 +3215,6 @@
           }
         },
         "x-owner-only": true,
-        "x-reauthentication-required": true,
         "security": [
           {
             "ownerSession": []
@@ -3207,7 +3229,7 @@
           "Account & keys"
         ],
         "summary": "Sign out all other browsers",
-        "description": "Requires a browser cookie; preserves its session. In-flight requests may finish. Owner session required; named keys are forbidden. Browser sessions require password confirmation within five minutes; otherwise 403 with code reauth_required, before any action. Use POST /api/reauth then retry.",
+        "description": "Requires a browser cookie; preserves its session. In-flight requests may finish. Owner session required; named keys are forbidden.",
         "responses": {
           "5XX": {
             "$ref": "#/components/responses/ServerError"
@@ -3242,7 +3264,6 @@
           }
         },
         "x-owner-only": true,
-        "x-reauthentication-required": true,
         "security": [
           {
             "ownerSession": []
@@ -3269,7 +3290,7 @@
           "Account & keys"
         ],
         "summary": "Revoke one browser session",
-        "description": "Revocation persists across restart. Revoking the current session makes its next request return 401. In-flight requests may finish. Owner session required; named keys are forbidden. Browser sessions require password confirmation within five minutes; otherwise 403 with code reauth_required, before any action. Use POST /api/reauth then retry.",
+        "description": "Revocation persists across restart. Revoking the current session makes its next request return 401. In-flight requests may finish. Owner session required; named keys are forbidden.",
         "responses": {
           "5XX": {
             "$ref": "#/components/responses/ServerError"
@@ -3304,7 +3325,6 @@
           }
         },
         "x-owner-only": true,
-        "x-reauthentication-required": true,
         "security": [
           {
             "ownerSession": []
@@ -3331,7 +3351,7 @@
           "Account & keys"
         ],
         "summary": "Rotate an active API key",
-        "description": "Atomically invalidates the previous secret and returns a new one once. Preserves ID, name, permissions and expiry; resets last use. Disabled, expired or missing keys return 404. Update the connected app immediately. In-flight requests may finish. Owner session required; named keys are forbidden. Browser sessions require password confirmation within five minutes; otherwise 403 with code reauth_required, before any action. Use POST /api/reauth then retry.",
+        "description": "Atomically invalidates the previous secret and returns a new one once. Preserves ID, name, permissions and expiry; resets last use. Disabled, expired or missing keys return 404. Update the connected app immediately. In-flight requests may finish. Owner session required; named keys are forbidden.",
         "responses": {
           "5XX": {
             "$ref": "#/components/responses/ServerError"
@@ -3377,7 +3397,6 @@
           }
         },
         "x-owner-only": true,
-        "x-reauthentication-required": true,
         "security": [
           {
             "ownerSession": []
@@ -4981,13 +5000,12 @@
           }
         },
         "x-owner-only": true,
-        "description": "Requires a signed-in owner session. Recent password confirmation is required.",
+        "description": "Requires a signed-in owner session.",
         "security": [
           {
             "ownerSession": []
           }
         ],
-        "x-reauthentication-required": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -5046,13 +5064,12 @@
           }
         },
         "x-owner-only": true,
-        "description": "Requires a signed-in owner session. Recent password confirmation is required.",
+        "description": "Requires a signed-in owner session.",
         "security": [
           {
             "ownerSession": []
           }
         ],
-        "x-reauthentication-required": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -5177,13 +5194,12 @@
           }
         },
         "x-owner-only": true,
-        "description": "Requires a signed-in owner session. Recent password confirmation is required. Repeated requests return the same waiting manual run. A waiting run starts after the current run finishes.",
+        "description": "Requires a signed-in owner session. Repeated requests return the same waiting manual run. A waiting run starts after the current run finishes.",
         "security": [
           {
             "ownerSession": []
           }
-        ],
-        "x-reauthentication-required": true
+        ]
       }
     },
     "/api/backups/{id}/cancel": {
@@ -5232,13 +5248,12 @@
           }
         },
         "x-owner-only": true,
-        "description": "Requires a signed-in owner session. Recent password confirmation is required.",
+        "description": "Requires a signed-in owner session.",
         "security": [
           {
             "ownerSession": []
           }
-        ],
-        "x-reauthentication-required": true
+        ]
       },
       "parameters": [
         {
@@ -5314,13 +5329,12 @@
           }
         },
         "x-owner-only": true,
-        "description": "Requires a signed-in owner session. Recent password confirmation is required.",
+        "description": "Requires a signed-in owner session.",
         "security": [
           {
             "ownerSession": []
           }
         ],
-        "x-reauthentication-required": true,
         "parameters": [
           {
             "name": "confirm",
@@ -5393,13 +5407,12 @@
           }
         },
         "x-owner-only": true,
-        "description": "Requires a signed-in owner session. Recent password confirmation is required.",
+        "description": "Requires a signed-in owner session.",
         "security": [
           {
             "ownerSession": []
           }
         ],
-        "x-reauthentication-required": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -5503,7 +5516,6 @@
             "ownerSession": []
           }
         ],
-        "x-reauthentication-required": true,
         "requestBody": {
           "required": false,
           "content": {
@@ -5573,7 +5585,6 @@
             "ownerSession": []
           }
         ],
-        "x-reauthentication-required": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -5645,7 +5656,6 @@
             "ownerSession": []
           }
         ],
-        "x-reauthentication-required": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -5718,7 +5728,6 @@
             "ownerSession": []
           }
         ],
-        "x-reauthentication-required": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -5855,7 +5864,6 @@
             "ownerSession": []
           }
         ],
-        "x-reauthentication-required": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -5874,6 +5882,79 @@
             }
           }
         }
+      }
+    },
+    "/api/ai-tagging/prompt": {
+      "post": {
+        "operationId": "post_ai_tagging_prompt",
+        "tags": [
+          "AI tagging"
+        ],
+        "summary": "Save the tagging prompt, or reset it to the default",
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "200": {
+            "description": "Save the tagging prompt, or reset it to the default",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Connection, model, scan, or setting is not ready for this action."
+          },
+          "400": {
+            "description": "Invalid JSON, a prompt over promptMaxLength characters, or invalid characters."
+          }
+        },
+        "x-owner-only": true,
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "prompt"
+                ],
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Replaces the built-in tagging guidance. Whitespace is trimmed; an empty prompt, or one equal to defaultPrompt, restores the default. The output-format rules the server parses are not editable. A change discards the result of any classification in progress; that bookmark is classified again with the new prompt."
       }
     },
     "/api/ai-tagging/test": {
@@ -5973,8 +6054,7 @@
           {
             "ownerSession": []
           }
-        ],
-        "x-reauthentication-required": true
+        ]
       }
     },
     "/api/ai-tagging/pause": {
@@ -6075,7 +6155,6 @@
             "ownerSession": []
           }
         ],
-        "x-reauthentication-required": true,
         "requestBody": {
           "required": false,
           "content": {
@@ -6145,8 +6224,7 @@
           {
             "ownerSession": []
           }
-        ],
-        "x-reauthentication-required": true
+        ]
       }
     },
     "/api/ai-tagging/resume": {
@@ -6196,8 +6274,7 @@
           {
             "ownerSession": []
           }
-        ],
-        "x-reauthentication-required": true
+        ]
       }
     }
   },
@@ -6777,9 +6854,8 @@
           },
           "pageSize": {
             "type": "integer",
-            "enum": [
-              40
-            ]
+            "minimum": 1,
+            "maximum": 200
           }
         },
         "required": [
@@ -7514,6 +7590,19 @@
           },
           "model": {
             "type": "string"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "Owner tagging guidance. Empty means defaultPrompt is used. Output-format rules are fixed and always appended."
+          },
+          "defaultPrompt": {
+            "type": "string",
+            "description": "Built-in tagging guidance."
+          },
+          "promptMaxLength": {
+            "type": "integer",
+            "description": "Maximum prompt length in characters."
           },
           "hasTags": {
             "type": "boolean",

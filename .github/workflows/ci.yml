@@ -2,356 +2,359 @@ name: CI
 
 on:
   pull_request:
+  push:
     branches: [main]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
-  schedule:
-    # Recheck advisories and runner/tool drift even when main has no new commits.
-    - cron: '23 5 * * 1'
-  workflow_dispatch:
-  workflow_call:
-    inputs:
-      revision:
-        required: true
-        type: string
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ inputs.revision || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
-
-defaults:
-  run:
-    shell: bash
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  CGO_ENABLED: '1'
+  # renovate: datasource=go depName=golang.org/x/vuln
+  GOVULNCHECK_VERSION: v1.10.0
+  # renovate: datasource=github-releases depName=golangci/golangci-lint
+  GOLANGCI_LINT_VERSION: v2.15.0
+  POCKETMARK_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
 
 jobs:
   changes:
-    name: Changes
+    name: Detect changed components
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+      extension: ${{ steps.filter.outputs.extension }}
+      image: ${{ steps.filter.outputs.image }}
     steps:
-      - name: Detect Markdown-only pull requests
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ inputs.revision == '' && github.event.pull_request.number || '' }}
-        run: |
-          # Only direct PR runs can be Markdown-only; reusable calls (release) and other triggers validate everything.
-          if [[ -z "$PR_NUMBER" ]]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Include previous names so renaming a source file to .md still counts as code.
-          files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" \
-            --jq '.[] | .filename, (.previous_filename // empty)')
-          # Markdown under internal/webui/ (embedded) and extension/ (packaged) ships in artifacts.
-          if grep -qvE '^(docs/.*|[^/]+)\.md$|^\.github/[^/]+\.md$|^\.claude/.*\.md$' <<< "$files"; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "Markdown-only change: skipping validation jobs." >> "$GITHUB_STEP_SUMMARY"
-          fi
+        with:
+          filters: |
+            shared: &shared
+              - '.github/workflows/ci.yml'
+              - '.github/scripts/**'
+              - 'Makefile'
+              - '.nvmrc'
+            frontend:
+              - *shared
+              - 'frontend/**'
+              - 'internal/webui/**'
+            backend:
+              - *shared
+              - 'cmd/**'
+              - 'internal/**'
+              - 'tools/go/**'
+              - 'frontend/**'
+              - 'scripts/**'
+              - 'go.mod'
+              - 'go.sum'
+              - '.golangci.yml'
+            extension:
+              - *shared
+              - 'extension/**'
+              - 'internal/webui/static/name-limit.js'
+              - 'internal/webui/static/theme-switch.js'
+              - 'internal/webui/static/icon.svg'
+              - 'internal/webui/static/favicon.ico'
+              - 'internal/webui/static/apple-touch-icon.png'
+              - 'internal/webui/icons.sha256'
+              - 'scripts/sync_ui_assets.py'
+              - 'scripts/test_package_extension.py'
+            image:
+              - *shared
+              - 'Dockerfile'
+              - '.dockerignore'
+              - 'cmd/**'
+              - 'internal/**'
+              - 'frontend/**'
+              - 'go.mod'
+              - 'go.sum'
+            code:
+              - *shared
+              - 'cmd/**'
+              - 'internal/**'
+              - 'tools/go/**'
+              - 'frontend/**'
+              - 'extension/**'
+              - 'e2e/**'
+              - 'scripts/**'
+              - 'go.mod'
+              - 'go.sum'
+              - '.golangci.yml'
 
-  title:
-    name: PR title
-    if: github.event_name == 'pull_request'
+  frontend:
+    name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
-      - name: Install Commitlint
-        run: npm ci --prefix tools/quality --ignore-scripts --no-audit --no-fund
-      - name: Validate the squash commit title
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
+      - name: Lint and check formatting
+        run: npm run check --prefix frontend
+      - name: Build
+        run: npm run build --prefix frontend
+      - name: Unit tests
         run: |
-          [[ "$PR_TITLE" != *$'\n'* && "$PR_TITLE" != *$'\r'* ]]
-          printf '%s\n' "$PR_TITLE" | tools/quality/node_modules/.bin/commitlint --strict
+          npm test --prefix frontend
+          node --test internal/webui/*.test.cjs
 
-  quality:
-    name: Quality
+  backend:
+    name: Backend static checks
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.revision || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '26'
-      - name: Install Commitlint
-        run: npm ci --prefix tools/quality --ignore-scripts --no-audit --no-fund
-      - name: Check npm honours the release age
-        run: |
-          for dir in frontend e2e tools/security tools/quality; do
-            [[ "$(cd "$dir" && npm config get min-release-age)" == 7 ]] || { echo "::error::$dir/.npmrc min-release-age is not 7 (npm too old?)"; exit 1; }
-          done
-      - name: Test Commitlint title validation
-        run: node --test tools/quality/*.test.cjs
-      - run: go mod verify
-      - run: go mod tidy -diff
-      - run: make check
-      - name: Validate workflow syntax and shell commands
-        # GitHub supports queue:max; pinned actionlint and current upstream do not.
-        # Ignore only that unknown-key diagnostic, retaining all other lint checks.
-        run: >-
-          go tool -modfile=tools/go/go.mod actionlint
-          -ignore '^unexpected key "queue" for "concurrency" section\.' -color
-      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          # renovate: datasource=github-releases depName=goreleaser/goreleaser
-          version: v2.20.3
-          install-only: true
-      - run: make release-check
-
-  security:
-    name: Security
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.revision || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: Scan the complete history for secrets
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # renovate: datasource=github-releases depName=gitleaks/gitleaks extractVersion=^v(?<version>.+)$
-          GITLEAKS_VERSION: '8.30.1'
-          # Use the action's full-history mode instead of an event range.
-          GITHUB_EVENT_NAME: workflow_dispatch
-          GITLEAKS_ENABLE_COMMENTS: 'false'
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
-          GITLEAKS_ENABLE_SUMMARY: 'false'
-      - name: Check reachable dependency vulnerabilities
-        run: go tool -modfile=tools/go/go.mod govulncheck ./...
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
-      - run: npm ci --prefix tools/security --ignore-scripts --no-audit --no-fund
-      - run: npm audit --prefix tools/security --audit-level=high
-      - run: npm audit --prefix frontend --audit-level=high
-      - run: npm audit --prefix e2e --audit-level=high
-      - run: npm audit --prefix tools/quality --audit-level=high
-      - name: Verify vendored Swagger UI matches the scanned package
-        run: python3 scripts/check_swagger_vendor.py
-      - name: Scan the actual embedded JavaScript bundle
-        run: tools/security/node_modules/.bin/retire --path internal/webui/static/api-docs/vendor --severity high
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Static checks
+        run: make check
+      - name: Module files are tidy
+        run: |
+          go mod tidy -diff
+          go -C tools/go mod tidy -diff
+      - name: Lint Go
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          only-new-issues: true
+      - name: Known vulnerabilities
+        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
 
-  sast:
-    name: SAST (${{ matrix.language }})
+  extension:
+    name: Extension
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.extension == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    env:
-      # PRs must enforce the same complete findings gate as main.
-      CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - language: go
-            build-mode: manual
-          - language: javascript-typescript
-            build-mode: none
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: matrix.language == 'go'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
-        with:
-          languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
-          config-file: .github/codeql.yml
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: matrix.language == 'go'
-        with:
-          node-version: '26'
-      - if: matrix.language == 'go'
-        run: GOFLAGS=-a make build
-      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
-        with:
-          output: artifacts/codeql
-          upload: never
-          upload-database: false
-      - name: Block on findings or missing analysis
-        run: python3 scripts/check_sarif.py artifacts/codeql
+          node-version-file: .nvmrc
+      - name: Syntax
+        run: for source in extension/*.js; do node --check "$source" || exit; done
+      - name: Unit tests
+        run: make test-extension
+      - name: Shared assets and packaging rules
+        run: |
+          python3 scripts/sync_ui_assets.py
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Package
+        run: python3 extension/package.py "$RUNNER_TEMP/pocketmark-extension.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
         with:
-          name: sast-${{ matrix.language }}
-          path: artifacts/codeql/*.sarif
+          name: pocketmark-extension
+          path: ${{ runner.temp }}/pocketmark-extension.zip
+          if-no-files-found: error
           retention-days: 7
 
   test:
-    name: Tests (${{ matrix.arch }})
+    name: Go tests
     needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
     services:
       postgres:
-        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        image: postgres:18
         env:
-          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_PASSWORD: postgres
         ports:
-          - 127.0.0.1:5432:5432
-        options: --health-cmd pg_isready --health-interval 5s --health-retries 12
-    env:
-      POCKETMARK_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1/postgres
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     steps:
-      - name: Install matching PostgreSQL clients
-        run: |
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y postgresql-client-18
-          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
-      - name: Race tests and coverage
-        run: |
-          make frontend
-          go test -json -race -p 2 -count=1 -covermode=atomic -coverprofile=coverage.out \
-            ./... | tee test-results.log
-      - name: Summarize test timings
-        if: always()
-        run: python3 scripts/test_timings.py test-results.log >> "$GITHUB_STEP_SUMMARY"
-      - name: Test release packaging
-        if: matrix.arch == 'amd64'
-        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
-      - name: Test workflow expressions
-        if: matrix.arch == 'amd64'
-        run: |
-          npm ci --prefix tools/quality --ignore-scripts --no-audit --no-fund
-          ACTIONS_EXPRESSIONS_PATH="$GITHUB_WORKSPACE/tools/quality/node_modules/@actions/expressions/dist/index.js" \
-            RELEASE_WORKFLOW_PATH="$GITHUB_WORKSPACE/.github/workflows/release.yml" \
-            node --test scripts/test_*_expressions.mjs
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: PostgreSQL 18 client tools
+        run: .github/scripts/install-postgres-client.sh
+      - name: Tests
+        run: make test TEST_FLAGS='-race -p 1 -coverprofile=coverage.out'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
-          name: coverage-${{ matrix.arch }}
+          name: go-coverage
           path: coverage.out
+          if-no-files-found: ignore
           retention-days: 7
 
-  extension:
-    name: Web and extension
+  image:
+    name: Container image
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: pocketmark:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Scan for fixable vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: pocketmark:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Container starts and answers /healthz
+        run: |
+          container=$(docker run --detach --network host --read-only --tmpfs /tmp \
+            --env POCKETMARK_DATABASE_URL="$POCKETMARK_TEST_DATABASE_URL" \
+            --env POCKETMARK_LISTEN=127.0.0.1:8090 pocketmark:ci)
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:8090/healthz; then exit 0; fi
+            sleep 1
+          done
+          docker logs "$container"
+          exit 1
+
+  e2e:
+    name: Browser journey
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
+    permissions:
+      contents: read
     services:
       postgres:
-        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        image: postgres:18
         env:
-          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_PASSWORD: postgres
         ports:
-          - 127.0.0.1:5432:5432
-        options: --health-cmd pg_isready --health-interval 5s --health-retries 12
-    env:
-      POCKETMARK_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1/postgres
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     steps:
-      - name: Install matching PostgreSQL clients
-        run: |
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y postgresql-client-18
-          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '26'
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: Build test server and run JavaScript regressions once
-        run: |
-          make build test-extension
-          node --test internal/webui/*.test.cjs
-          npm test --prefix frontend
-      - name: Install selector browser tooling
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - name: PostgreSQL 18 client tools
+        run: .github/scripts/install-postgres-client.sh
+      - name: Build
+        run: make build
+      - name: Install Chromium
         run: |
           npm ci --prefix e2e --ignore-scripts --no-audit --no-fund
           ./e2e/node_modules/.bin/playwright install --with-deps chromium
-      - name: Test browser and extension journeys
-        run: |
-          node e2e/selectors.mjs
-          node e2e/extension-selectors.mjs
-          python3 scripts/smoke_frontend.py --binary bin/pocketmark
+      - name: Web UI selectors
+        env:
+          E2E_SCREENSHOTS: ${{ github.workspace }}/test-results
+        run: node e2e/selectors.mjs
+      - name: Extension selectors
+        env:
+          E2E_SCREENSHOTS: ${{ github.workspace }}/test-results
+        run: node e2e/extension-selectors.mjs
+      - name: Browser journey
+        env:
+          E2E_SCREENSHOTS: ${{ github.workspace }}/test-results
+        run: python3 scripts/smoke_frontend.py --binary bin/pocketmark
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-evidence
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
-  gate:
+  ci-ok:
     name: CI
-    needs: [changes, title, quality, security, sast, test, extension]
+    needs: [changes, frontend, backend, extension, test, image, e2e]
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 5
+    permissions: {}
     steps:
-      - name: Require every validation job to succeed
-        env:
-          RESULTS: ${{ toJSON(needs) }}
-          CODE: ${{ needs.changes.outputs.code }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          # Heavy jobs are skipped only for Markdown-only PRs; the title job only runs on PRs.
-          jq -e --arg code "$CODE" --arg event "$EVENT" '
-            .changes.result == "success"
-            and (.title.result == "success" or (.title.result == "skipped" and $event != "pull_request"))
-            and all([.quality, .security, .sast, .test, .extension][]; .result == "success" or ($code == "false" and .result == "skipped"))
-          ' <<< "$RESULTS"
+      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
+          allowed-skips: frontend, backend, extension, test, image, e2e

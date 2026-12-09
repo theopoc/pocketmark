@@ -10,6 +10,7 @@ import {
 } from "./features/library/navigation";
 import { iconPaths } from "./lib/icons";
 import { renderBookmarks } from "./features/library/bookmarks";
+import { createCapturePolling } from "./features/library/capture-polling.js";
 import PocketmarkWorkspace from "./features/workspace.js";
 import PocketmarkReader from "./features/reader.js";
 import PocketmarkBulk from "./features/bulk.js";
@@ -24,6 +25,11 @@ import PocketmarkNameLimit from "../../internal/webui/static/name-limit.js";
 
 export function createApplication() {
   const lifecycle = createLifecycle(window);
+  const capturePolling = createCapturePolling({
+    lifecycle,
+    refresh: () => refresh(true),
+    isHidden: () => document.hidden,
+  });
   const $ = (id) => document.getElementById(id);
   PocketmarkSelect.enhanceAll(document);
   const state = {
@@ -45,9 +51,9 @@ export function createApplication() {
     collections: [],
     editing: null,
     request: 0,
-    timer: null,
     signedIn: false,
     sort: "newest",
+    status: "",
     editingCollection: null,
   };
   let toastTimer,
@@ -67,6 +73,14 @@ export function createApplication() {
     safeURL,
     domain,
   } = workspace;
+  let preferredPageSize = workspace.defaultPageSize;
+  try {
+    preferredPageSize =
+      workspace.pageSize(localStorage.getItem("pocketmark-page-size")) ||
+      preferredPageSize;
+  } catch {
+    /* Storage is optional. */
+  }
   let draftStorage;
   try {
     draftStorage = window.sessionStorage;
@@ -93,6 +107,7 @@ export function createApplication() {
   function route() {
     return {
       ...state,
+      preferredPageSize,
       settingsSection: state.settingsSection,
       showingTags,
       tagsPage,
@@ -167,15 +182,25 @@ export function createApplication() {
       filter: restored.filter,
       collection: restored.collection,
       activeTags: restored.activeTags,
+      status: restored.status,
       query: restored.query,
       page: restored.page,
+      pageSize: restored.pageSize || preferredPageSize,
       sort: restored.sort,
     });
     showingTags = restored.showingTags;
     tagsPage = restored.tagsPage;
     $("search").value = state.query;
     $("tags-search").value = restored.tagsQuery;
+    // Replace an unsupported page size in the address with the size actually shown.
+    if (workspace.invalidPageSize(location.search))
+      history.replaceState(
+        { ...history.state },
+        "",
+        location.pathname + workspace.routeSearch(route()),
+      );
     syncSortMenu();
+    syncStatusFilter();
     closeSortMenu();
     $("tags-view").hidden = !showingTags;
     $("library-view").hidden = showingTags;
@@ -187,7 +212,7 @@ export function createApplication() {
         dialog.close();
     });
     if (state.settingsSection) {
-      lifecycle.cancelTimeout(state.timer);
+      capturePolling.stop();
       state.request++;
       focusSettings();
       if (!wasSettings) await loadSettings();
@@ -699,7 +724,7 @@ export function createApplication() {
     state.links = [];
     bulk.clear();
     state.request++;
-    lifecycle.cancelTimeout(state.timer);
+    capturePolling.stop();
     reader.close();
     bulk.close();
     document
@@ -715,7 +740,7 @@ export function createApplication() {
     $("login-username").focus();
   }
 
-  async function api(path, options = {}, retried = false) {
+  async function api(path, options = {}) {
     const headers = new Headers(options.headers || {});
     if (options.body && !headers.has("Content-Type"))
       headers.set("Content-Type", "application/json");
@@ -748,10 +773,6 @@ export function createApplication() {
       }
     }
     if (!response.ok) {
-      if (body?.code === "reauth_required" && !retried) {
-        await security.confirm();
-        return api(path, options, true);
-      }
       const loginPath = [
         "/api/login",
         "/api/setup",
@@ -790,7 +811,6 @@ export function createApplication() {
     api,
     renderSessions,
     confirmAction,
-    toast,
     signOutCurrent: openLogoutDialog,
   });
 
@@ -1057,8 +1077,13 @@ export function createApplication() {
         (root.querySelector("button") || $("page-title")).focus();
       },
       onRemoveTag: toggleTagFilter,
+      status: state.status && workspace.captureStatuses[state.status],
+      onClearStatus: () => {
+        setStatusFilter("");
+        $("status-filter-trigger").focus();
+      },
     });
-    root.hidden = !state.query && !state.activeTags.length;
+    root.hidden = !state.query && !state.activeTags.length && !state.status;
   }
 
   function focusedKey(root) {
@@ -1516,7 +1541,10 @@ export function createApplication() {
     $("empty-state").hidden =
       libraryUnavailable || libraryLoading || state.links.length > 0;
     const filtered =
-      !!state.query || state.filter !== "all" || state.activeTags.length > 0;
+      !!state.query ||
+      state.filter !== "all" ||
+      state.activeTags.length > 0 ||
+      !!state.status;
     $("empty-title").textContent = filtered
       ? "No bookmarks found"
       : "Your library starts here";
@@ -1525,41 +1553,50 @@ export function createApplication() {
       : "Save your first bookmark, or bring your existing bookmarks with you.";
     const emptyView =
       !state.query &&
-      (state.activeTags.length
+      (state.status
         ? [
-            state.activeTags.length === 1
-              ? "No bookmarks with this tag"
-              : "No bookmarks match all selected tags",
-            "Remove a tag filter to broaden your results.",
+            `No bookmarks with status “${workspace.captureStatuses[state.status]}”`,
+            state.activeTags.length
+              ? "Choose another capture status or remove a tag filter to broaden your results."
+              : "Choose another capture status to broaden your results.",
             false,
-            "tag",
+            { failed: "warning", ready: "check" }[state.status] || "clock",
           ]
-        : {
-            collection: [
-              "This collection is empty",
-              "Add a bookmark to start this collection.",
-              true,
-              "folder",
-            ],
-            inbox: [
-              "Your inbox is empty",
-              "Save a bookmark without a collection to keep it here until you’re ready to organize it.",
-              true,
-              "inbox",
-            ],
-            favorite: [
-              "No favorites yet",
-              "Select the star on any bookmark to keep your go-to pages close at hand.",
+        : state.activeTags.length
+          ? [
+              state.activeTags.length === 1
+                ? "No bookmarks with this tag"
+                : "No bookmarks match all selected tags",
+              "Remove a tag filter to broaden your results.",
               false,
-              "star",
-            ],
-            unread: [
-              "Nothing left to read",
-              "You’re all caught up. Mark a bookmark as unread to save it for later.",
-              false,
-              "clock",
-            ],
-          }[state.filter]);
+              "tag",
+            ]
+          : {
+              collection: [
+                "This collection is empty",
+                "Add a bookmark to start this collection.",
+                true,
+                "folder",
+              ],
+              inbox: [
+                "Your inbox is empty",
+                "Save a bookmark without a collection to keep it here until you’re ready to organize it.",
+                true,
+                "inbox",
+              ],
+              favorite: [
+                "No favorites yet",
+                "Select the star on any bookmark to keep your go-to pages close at hand.",
+                false,
+                "star",
+              ],
+              unread: [
+                "Nothing left to read",
+                "You’re all caught up. Mark a bookmark as unread to save it for later.",
+                false,
+                "clock",
+              ],
+            }[state.filter]);
     $("empty-art").replaceChildren(
       icon(state.query ? "search" : emptyView?.[3] || "bookmark"),
     );
@@ -1582,7 +1619,15 @@ export function createApplication() {
     $("empty-reset").classList.toggle("primary", !primaryAdd);
     $("empty-reset").classList.toggle("subtle", primaryAdd);
     const pages = Math.max(1, Math.ceil(state.total / state.pageSize));
-    $("pagination").hidden = libraryUnavailable || libraryLoading || pages <= 1;
+    // Keep the page-size picker reachable whenever a smaller size would paginate.
+    $("pagination").hidden =
+      libraryUnavailable ||
+      libraryLoading ||
+      state.total <= workspace.pageSizes[0];
+    for (const id of ["previous-page", "page-label", "next-page"])
+      $(id).hidden = pages <= 1;
+    $("page-size").value = String(state.pageSize);
+    PocketmarkSelect.sync($("page-size"));
     $("page-label").textContent = `Page ${state.page} of ${pages}`;
     $("previous-page").disabled = state.page <= 1;
     $("next-page").disabled = state.page >= pages;
@@ -1609,17 +1654,19 @@ export function createApplication() {
 
   async function refresh(quiet = false) {
     if (!state.signedIn || state.settingsSection) return;
-    lifecycle.cancelTimeout(state.timer);
+    capturePolling.stop();
     const request = ++state.request;
     refreshRequest = request;
     setRefreshBusy(true);
     const params = new URLSearchParams({
       page: String(state.page),
+      pageSize: String(state.pageSize),
       sort: state.sort,
     });
     if (state.query) params.set("fuzzy", "1");
     if (state.query) params.set("q", state.query);
     for (const tag of state.activeTags) params.append("tag", tag);
+    if (state.status) params.set("status", state.status);
     if (state.filter === "favorite") params.set("favorite", "1");
     if (state.filter === "unread") params.set("unread", "1");
     if (state.filter === "inbox") params.set("collection", "0");
@@ -1629,14 +1676,17 @@ export function createApplication() {
     renderActiveFilters();
     renderTags();
     if (libraryLoading) {
+      // Keep the page-size picker and its focus while a new size loads.
+      const keepPageSize = !!document.activeElement?.closest?.(".page-size");
       if (
-        $("bookmark-grid").contains(document.activeElement) ||
-        $("pagination").contains(document.activeElement)
+        !keepPageSize &&
+        ($("bookmark-grid").contains(document.activeElement) ||
+          $("pagination").contains(document.activeElement))
       )
         $("page-title").focus();
       $("bookmark-grid").hidden = true;
       $("empty-state").hidden = true;
-      $("pagination").hidden = true;
+      $("pagination").hidden = !keepPageSize;
       bulk.render([]);
     }
     $("bookmark-grid").setAttribute("aria-busy", "true");
@@ -1658,7 +1708,7 @@ export function createApplication() {
       for (const id of expandedBookmarkTags)
         if (!visibleIds.has(id)) expandedBookmarkTags.delete(id);
       state.total = result.total || 0;
-      state.pageSize = result.pageSize || 40;
+      state.pageSize = result.pageSize || workspace.defaultPageSize;
       const lastPage = Math.max(1, Math.ceil(state.total / state.pageSize));
       if (state.page > lastPage) {
         state.page = lastPage;
@@ -1681,8 +1731,7 @@ export function createApplication() {
       )
         move($("bookmark-grid"), [{ opacity: 0.75 }, { opacity: 1 }]);
       renderedLibraryRoute = destination;
-      if (stats.pending && !document.hidden)
-        state.timer = lifecycle.timeout(() => refresh(true), 5000);
+      capturePolling.update(stats);
     } catch (error) {
       if (request !== state.request) return;
       libraryLoading = false;
@@ -2137,6 +2186,8 @@ export function createApplication() {
     lifecycle.cancelTimeout(searchTimer);
     state.query = "";
     $("search").value = "";
+    state.status = "";
+    syncStatusFilter();
     selectFilter("all");
     $("search").focus();
   }
@@ -2166,6 +2217,19 @@ export function createApplication() {
   });
   lifecycle.listen($("next-page"), "click", () => {
     state.page++;
+    commitRoute();
+    refresh();
+  });
+  lifecycle.listen($("page-size"), "change", (event) => {
+    const size = workspace.pageSize(event.currentTarget.value);
+    if (!size || size === state.pageSize) return;
+    state.pageSize = preferredPageSize = size;
+    state.page = 1;
+    try {
+      localStorage.setItem("pocketmark-page-size", String(size));
+    } catch {
+      /* Private browsing may disallow storage. */
+    }
     commitRoute();
     refresh();
   });
@@ -2457,7 +2521,7 @@ export function createApplication() {
     }
   });
   lifecycle.listen(document, "visibilitychange", () => {
-    if (document.hidden) lifecycle.cancelTimeout(state.timer);
+    if (document.hidden) capturePolling.stop();
     else if (state.signedIn) refresh(true);
   });
 
@@ -2494,6 +2558,25 @@ export function createApplication() {
     $("collection-dialog").showModal();
     $("collection-name").focus();
   }
+
+  function syncStatusFilter() {
+    $("status-filter").value = state.status;
+    PocketmarkSelect.sync($("status-filter"));
+  }
+  function setStatusFilter(status) {
+    if (state.status === status) return;
+    lifecycle.cancelTimeout(searchTimer);
+    state.query = $("search").value.trim();
+    state.status = status;
+    state.page = 1;
+    syncStatusFilter();
+    bulk.clear();
+    commitRoute();
+    refresh();
+  }
+  lifecycle.listen($("status-filter"), "change", (event) =>
+    setStatusFilter(event.target.value),
+  );
 
   const sortOptions = [...$("sort-menu").querySelectorAll("[data-sort]")];
   function syncSortMenu() {
