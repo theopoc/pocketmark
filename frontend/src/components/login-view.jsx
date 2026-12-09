@@ -130,12 +130,13 @@ export function LoginView() {
           <form id="mfa-code-form" hidden>
             {"\n        "}
             <label id="mfa-code-label" htmlFor="mfa-code">
-              {"Authentication or recovery code"}
+              {"Authentication code"}
             </label>
             {"\n        "}
             <Input
               id="mfa-code"
               autoComplete="one-time-code"
+              aria-describedby="login-description"
               inputMode="text"
               spellCheck="false"
               required

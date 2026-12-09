@@ -215,16 +215,17 @@ function AuthenticatorDialog() {
             />
           </div>
           <div className="account-field">
-            <label htmlFor="mfa-manage-code">
-              Authentication or recovery code
-            </label>
+            <label htmlFor="mfa-manage-code">Authentication code</label>
             <Input
               id="mfa-manage-code"
               autoComplete="one-time-code"
               spellCheck={false}
-              aria-describedby="mfa-grant-hint"
+              aria-describedby="mfa-code-hint mfa-grant-hint"
             />
           </div>
+          <p id="mfa-code-hint" className="small muted">
+            Use a code from your authenticator app or a recovery code.
+          </p>
           <p id="mfa-grant-hint" className="small muted">
             For five minutes after signing in with a recovery code, you can
             leave the code field empty when replacing your authenticator.

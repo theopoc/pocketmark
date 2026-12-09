@@ -78,6 +78,11 @@
   gap: 6px;
   min-width: 0;
 }
+/* Outside .account-field so password managers still offer TOTP autofill;
+   pulled up to the field's own 6px rhythm. */
+.account-dialog #mfa-code-hint {
+  margin-top: -9px;
+}
 .account-dialog .account-secret-input {
   position: relative;
 }
