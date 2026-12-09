@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.3.0](https://github.com/theopoc/pocketmark/compare/v3.2.0...v3.3.0) (2026-12-09)
+
+
+### Features
+
+* **capture:** scale background capture (worker pool, per-host limit, priority, retries) ([#273](https://github.com/theopoc/pocketmark/issues/273)) ([1d4b01f](https://github.com/theopoc/pocketmark/commit/1d4b01f3ae34eefa5c68a372a73fc6e528c2216e))
+
+
+### Bug Fixes
+
+* **auth:** let password managers autofill the MFA code fields ([#275](https://github.com/theopoc/pocketmark/issues/275)) ([378676a](https://github.com/theopoc/pocketmark/commit/378676ab31ad15cedc341e448a684c80afb2edd7))
+
 ## [3.2.0](https://github.com/theopoc/pocketmark/compare/v3.1.0...v3.2.0) (2026-12-06)
 
 
