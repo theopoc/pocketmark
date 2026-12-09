@@ -23,6 +23,10 @@ export function createAuthenticator({
       next !== "replace";
     $("mfa-codes-warning").hidden = next !== "codes";
     $("mfa-manage-code").required = next === "codes";
+    $("mfa-manage-code").setAttribute(
+      "aria-describedby",
+      next === "replace" ? "mfa-code-hint mfa-grant-hint" : "mfa-code-hint",
+    );
     $("mfa-manage-form").querySelector('[value="replace"]').hidden =
       next !== "replace";
     $("mfa-manage-form").querySelector('[value="codes"]').hidden =

@@ -1909,7 +1909,7 @@ export function createApplication() {
       : "Enter a code from your authenticator app, or use a recovery code.";
     $("mfa-code-label").textContent = enrollment
       ? "Code from your authenticator"
-      : "Authentication or recovery code";
+      : "Authentication code";
     $("mfa-code").inputMode = enrollment ? "numeric" : "text";
     $("mfa-code").value = "";
     $("mfa-code").focus();
