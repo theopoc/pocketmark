@@ -128,7 +128,7 @@ func TestHTTPLogAndSpanShareAttributeNames(t *testing.T) {
 	var logs bytes.Buffer
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
-	t.Cleanup(func() { provider.Shutdown(context.Background()) })
+	t.Cleanup(func() { _ = provider.Shutdown(context.Background()) })
 	o := testObserver(&logs)
 	o.tracer = provider.Tracer("test")
 	o.HTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/links/42", nil), "/api/links/{id}", func(w http.ResponseWriter, r *http.Request) {
