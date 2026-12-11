@@ -7,25 +7,62 @@ lists the fields, events, metrics and the incident runbook.
 
 ## Record shape
 
-Each record is one JSON object on stderr:
+Each record is one JSON object on stdout, one per line. Three records, wrapped
+and trimmed here for reading:
 
 ```json
-{"time":"2026-11-25T09:14:02Z","level":"ERROR","service":"pocketmark",
+{"time":"2026-11-25T09:14:01.204811Z","level":"INFO","msg":"GET /api/account answered 200 OK",
+ "service":"pocketmark","request_id":"…","http.request.method":"GET","http.route":"/api/account",
+ "event":"http_request","http.response.status_code":200,"outcome":"completed",
+ "duration_ms":1.84,"bytes_written":212}
+
+{"time":"2026-11-25T09:14:02.481516Z","level":"ERROR",
  "msg":"Backup failed at stage upload: the S3 bucket does not exist (HTTP 404)",
- "event":"backup_finished","backup_id":"…","status":"failed","stage":"upload",
+ "service":"pocketmark","event":"backup_finished","backup_id":"…","status":"failed","stage":"upload",
  "diagnostic":{"error_code":"NoSuchBucket","http_status":404,"operation":"PutObject"}}
+
+{"time":"2026-11-25T09:20:00.000317Z","level":"FATAL",
+ "msg":"Process failed: POCKETMARK_RATE_LIMIT must be an integer",
+ "service":"pocketmark","event":"process_failed","error_kind":"configuration",
+ "error.type":"invalid_rate_limit","exception.type":"*fault.Error","operation":"config.rate_limit"}
 ```
 
 - `msg` is a sentence for people. It says what happened and, for a failure, why.
 - `event` is a stable snake_case identifier for queries, dashboards and alerts.
   Renaming an event breaks them, so treat it like an API.
-- Other attributes carry correlation IDs (`request_id`, `link_id`, `capture_id`,
-  `backup_id`, `trace_id`) and classified codes (`error_kind`, `error_code`,
-  `operation`, `sqlstate`, `http_status`, `errno`).
+- Correlation IDs: `request_id`, `link_id`, `capture_id`, `backup_id`, `trace_id`,
+  `span_id`.
+- A failure carries classified codes: `error_kind`, `error.type` (the stable
+  code), `exception.type` (the Go type of the root error), `operation`,
+  `sqlstate`, `http_status`, `errno`.
+- `http_request` carries `http.request.method`, `http.route` and
+  `http.response.status_code`, the same names as the server span.
+- One exception: inside the `diagnostic` group of `backup_finished`, the key stays `error_code`.
+  That group is the persisted backup journal, not a log attribute.
 
 Write records with `observability.Log(ctx, level, event, message, attrs...)`,
 or `observability.Error(ctx, event, err)` at the boundary that handles a failure.
 Do not call `slog` directly in application code.
+
+## OTel-compliant log record
+
+Pocketmark does not export logs over OTLP. A record becomes an OTel log record
+at the OTLP boundary: a collector outside the process reads stdout and maps each
+JSON object to the OTel log data model. [Observability](OBSERVABILITY.md) has
+the collector recipe.
+
+| JSON field | OTel log record |
+| --- | --- |
+| `time` | `Timestamp`: when the event happened, not when it was ingested |
+| `level` | `SeverityText` and `SeverityNumber`: `DEBUG` 5, `INFO` 9, `WARN` 13, `ERROR` 17, `FATAL` 21 |
+| `msg` | `Body` |
+| `event` | `EventName` |
+| `service` | resource attribute `service.name` |
+| `trace_id`, `span_id` | native `TraceId`, `SpanId` |
+| everything else | `Attributes`, names unchanged |
+
+Field and attribute names are stable from this release, additive only: new names
+may be added, existing ones are no longer renamed.
 
 ## Severity levels
 

@@ -66,7 +66,7 @@ func (o *Observer) HTTP(w http.ResponseWriter, r *http.Request, route string, ne
 		panic(err)
 	}
 	requestID := hex.EncodeToString(id[:])
-	logger := o.logger.With("request_id", requestID, "method", method, "route", route)
+	logger := o.logger.With("request_id", requestID, "http.request.method", method, "http.route", route)
 	if sc := trace.SpanContextFromContext(ctx); sc.IsValid() {
 		logger = logger.With("trace_id", sc.TraceID().String(), "span_id", sc.SpanID().String())
 	}
@@ -82,9 +82,9 @@ func (o *Observer) HTTP(w http.ResponseWriter, r *http.Request, route string, ne
 		aborted := false
 		if problem != nil {
 			if problem != http.ErrAbortHandler {
-				logEvent(ctx, logger, slog.LevelError, "http_panic", "Request handler panicked; returned HTTP 500", "error_code", "panic", "stack", stackFrames(3, 16))
+				logEvent(ctx, logger, slog.LevelError, "http_panic", "Request handler panicked; returned HTTP 500", "error.type", "panic", "stack", stackFrames(3, 16))
 			} else {
-				logEvent(ctx, logger, slog.LevelError, "http_stream_aborted", "Response stream aborted before completion", "error_code", "stream_aborted")
+				logEvent(ctx, logger, slog.LevelError, "http_stream_aborted", "Response stream aborted before completion", "error.type", "stream_aborted")
 			}
 			failure.failed.Store(true)
 			aborted = problem == http.ErrAbortHandler || response.status != 0
@@ -117,7 +117,7 @@ func (o *Observer) HTTP(w http.ResponseWriter, r *http.Request, route string, ne
 			outcome = "failed"
 			o.measurements.httpErrors.Add(1)
 		}
-		logEvent(ctx, logger, level, "http_request", strings.TrimSpace(fmt.Sprintf("%s %s answered %d %s", method, route, status, http.StatusText(status))), "status", status, "outcome", outcome, "duration_ms", float64(elapsed)/float64(time.Millisecond), "bytes_written", response.bytes)
+		logEvent(ctx, logger, level, "http_request", strings.TrimSpace(fmt.Sprintf("%s %s answered %d %s", method, route, status, http.StatusText(status))), "http.response.status_code", status, "outcome", outcome, "duration_ms", float64(elapsed)/float64(time.Millisecond), "bytes_written", response.bytes)
 		if span != nil {
 			span.SetAttributes(attribute.Int("http.response.status_code", status))
 			if status >= 500 {

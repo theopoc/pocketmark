@@ -224,7 +224,7 @@ func ErrorAttrs(err error) []any {
 		}
 		root = next
 	}
-	attrs := []any{"error_kind", d.kind, "error_code", d.code, "error_type", fmt.Sprintf("%T", root)}
+	attrs := []any{"error_kind", d.kind, "error.type", d.code, "exception.type", fmt.Sprintf("%T", root)}
 	if op := fault.Operation(err); op != "" {
 		attrs = append(attrs, "operation", op)
 	}

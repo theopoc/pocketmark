@@ -196,7 +196,7 @@ func (r Runner) Run(parent context.Context, j Job, journal Journal) error {
 			attrs := observability.ErrorAttrs(e)
 			for i := 0; i+1 < len(attrs); i += 2 {
 				key := attrs[i].(string)
-				if key != "error_code" && key != "operation" {
+				if key != "error.type" && key != "operation" {
 					diag[key] = attrs[i+1]
 				}
 			}
@@ -294,10 +294,10 @@ func (r Runner) upload(ctx, jctx context.Context, j Job, journal Journal, p *pro
 			p.operation = op
 			return e
 		}
-		attrs := []any{"backup_id", j.ID, "attempt", j.Attempt, "operation", op, "error_code", code, "http_status", status}
+		attrs := []any{"backup_id", j.ID, "attempt", j.Attempt, "operation", op, "error.type", code, "http_status", status}
 		extra := observability.ErrorAttrs(e)
 		for i := 0; i+1 < len(extra); i += 2 {
-			if key := extra[i].(string); key != "error_code" && key != "operation" {
+			if key := extra[i].(string); key != "error.type" && key != "operation" {
 				attrs = append(attrs, key, extra[i+1])
 			}
 		}

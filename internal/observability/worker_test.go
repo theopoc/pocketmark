@@ -29,7 +29,7 @@ func TestRecoverLogsWorkerPanicWithoutItsValue(t *testing.T) {
 		t.Fatalf("want one record, got %v", entries)
 	}
 	entry := entries[0]
-	if entry["level"] != "ERROR" || entry["event"] != "worker_panic" || entry["worker"] != "ai_tag" || entry["error_code"] != "panic" || !strings.HasPrefix(entry["msg"].(string), "AI tagging worker recovered from a panic") {
+	if entry["level"] != "ERROR" || entry["event"] != "worker_panic" || entry["worker"] != "ai_tag" || entry["error.type"] != "panic" || !strings.HasPrefix(entry["msg"].(string), "AI tagging worker recovered from a panic") {
 		t.Fatalf("worker panic record: %v", entry)
 	}
 	stack, ok := entry["stack"].([]any)

@@ -54,7 +54,7 @@ func (o *Observer) Recover(ctx context.Context, worker Worker, run func() error)
 			logger = scoped
 		}
 		w := workers[worker]
-		logEvent(ctx, logger, slog.LevelError, "worker_panic", w.message, "worker", w.label, "error_code", "panic", "stack", stack)
+		logEvent(ctx, logger, slog.LevelError, "worker_panic", w.message, "worker", w.label, "error.type", "panic", "stack", stack)
 		err = ErrWorkerPanic
 	}()
 	return run()

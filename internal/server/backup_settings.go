@@ -276,7 +276,7 @@ func (a *Server) testBackup(w http.ResponseWriter, r *http.Request) {
 	op, e := remote.Probe(ctx)
 	if e != nil {
 		code, status, _ := backup.Diagnosis(e)
-		observability.Log(ctx, slog.LevelError, "backup_probe_failed", "S3 connection test failed at "+op+": "+backup.Reason(e), "operation", op, "error_code", code, "http_status", status)
+		observability.Log(ctx, slog.LevelError, "backup_probe_failed", "S3 connection test failed at "+op+": "+backup.Reason(e), "operation", op, "error.type", code, "http_status", status)
 		respond(w, 502, map[string]string{"code": "backup_probe_failed", "error": "S3 connection test failed at " + op + " (" + code + ")."})
 		return
 	}
