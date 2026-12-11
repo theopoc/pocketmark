@@ -36,7 +36,7 @@ func TestChromeTLSHandshakeAndProtocol(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			hello, got := <-hellos, <-requests
 
 			if len(hello.CipherSuites) == 0 || hello.CipherSuites[0]&0x0f0f != 0x0a0a {
@@ -65,7 +65,7 @@ func TestChromeTLSKeepsDialAndCertificateChecks(t *testing.T) {
 	} {
 		transport := &http.Transport{DialTLSContext: tlsDial}
 		if resp, err := (&http.Client{Transport: transport}).Get(srv.URL); err == nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			t.Errorf("%s accepted", name)
 		}
 		transport.CloseIdleConnections()

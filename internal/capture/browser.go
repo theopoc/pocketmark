@@ -73,7 +73,7 @@ func chromeTLS(dial dialFunc, timeout time.Duration, roots *x509.CertPool) dialF
 		defer cancel()
 		conn := utls.UClient(raw, &utls.Config{ServerName: host, RootCAs: roots}, utls.HelloChrome_133)
 		if err = conn.HandshakeContext(ctx); err != nil {
-			raw.Close()
+			_ = raw.Close()
 			return nil, err
 		}
 		return chromeConn{conn}, nil
