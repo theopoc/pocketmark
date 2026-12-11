@@ -63,7 +63,7 @@ func thumbnail(ctx context.Context, body []byte, base *url.URL, client *http.Cli
 		return nil
 	}
 	req.Header.Set("Accept", "image/jpeg, image/png")
-	req.Header.Set("User-Agent", "Pocketmark/1.0 (+personal bookmark capture)")
+	browserHeaders(req, false)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil

@@ -50,13 +50,15 @@ func (e *HTTPStatusError) Error() string {
 // Fetch captures a single document. HTML is untrusted and must never be served
 // inline on the application's origin; Content is plain text, not HTML.
 func Fetch(ctx context.Context, rawURL string) (Result, error) {
+	dial := publicDial(net.DefaultResolver.LookupNetIP, (&net.Dialer{Timeout: 10 * time.Second}).DialContext)
 	transport := &http.Transport{
 		Proxy:                  nil,
-		DialContext:            publicDial(net.DefaultResolver.LookupNetIP, (&net.Dialer{Timeout: 10 * time.Second}).DialContext),
+		DialContext:            dial,
+		DialTLSContext:         chromeTLS(dial, 10*time.Second, nil),
+		ForceAttemptHTTP2:      true,
 		DisableCompression:     true,
 		DisableKeepAlives:      true,
 		MaxResponseHeaderBytes: 64 << 10,
-		TLSHandshakeTimeout:    10 * time.Second,
 	}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: checkRedirect}
@@ -164,8 +166,7 @@ func fetch(ctx context.Context, rawURL string, client *http.Client) (captured Re
 	if err != nil {
 		return Result{}, err
 	}
-	req.Header.Set("User-Agent", "Pocketmark/1.0 (+personal bookmark capture)")
-	req.Header.Set("Accept", "text/html, application/xhtml+xml")
+	browserHeaders(req, true)
 	req.Header.Set("Accept-Encoding", "gzip")
 	stage = "capture.http"
 	resp, err := client.Do(req)

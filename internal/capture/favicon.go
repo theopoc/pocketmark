@@ -19,7 +19,8 @@ import (
 // SiteIcon fetches an optional small raster icon using the same public-address
 // and redirect restrictions as page capture. The saved HTML is never executed.
 func SiteIcon(ctx context.Context, rawURL string, archive []byte) ([]byte, string) {
-	transport := &http.Transport{Proxy: nil, DialContext: publicDial(net.DefaultResolver.LookupNetIP, (&net.Dialer{Timeout: 5 * time.Second}).DialContext), DisableCompression: true, DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10, TLSHandshakeTimeout: 5 * time.Second}
+	dial := publicDial(net.DefaultResolver.LookupNetIP, (&net.Dialer{Timeout: 5 * time.Second}).DialContext)
+	transport := &http.Transport{Proxy: nil, DialContext: dial, DialTLSContext: chromeTLS(dial, 5*time.Second, nil), ForceAttemptHTTP2: true, DisableCompression: true, DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Timeout: 5 * time.Second, CheckRedirect: checkRedirect}
 	return siteIcon(ctx, rawURL, archive, client)
@@ -69,7 +70,7 @@ func siteIcon(ctx context.Context, rawURL string, archive []byte, client *http.C
 			continue
 		}
 		req.Header.Set("Accept", "image/png, image/jpeg, image/gif, image/x-icon")
-		req.Header.Set("User-Agent", "Pocketmark/1.0 (+personal bookmark capture)")
+		browserHeaders(req, false)
 		resp, e := client.Do(req)
 		if e != nil {
 			continue

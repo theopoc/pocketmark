@@ -26,7 +26,8 @@ type OfflineReport struct {
 // DNS pinning as basic captures. Assets are fetched sequentially, never retained
 // in a cache. CSS imports are omitted rather than recursively crawling a site.
 func Offline(ctx context.Context, rawURL string, dst io.Writer) (OfflineReport, error) {
-	transport := &http.Transport{Proxy: nil, DialContext: publicDial(net.DefaultResolver.LookupNetIP, (&net.Dialer{Timeout: 5 * time.Second}).DialContext), DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10, TLSHandshakeTimeout: 5 * time.Second}
+	dial := publicDial(net.DefaultResolver.LookupNetIP, (&net.Dialer{Timeout: 5 * time.Second}).DialContext)
+	transport := &http.Transport{Proxy: nil, DialContext: dial, DialTLSContext: chromeTLS(dial, 5*time.Second, nil), ForceAttemptHTTP2: true, DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10}
 	defer transport.CloseIdleConnections()
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
@@ -42,12 +43,12 @@ type offlineBuilder struct {
 }
 
 func (b *offlineBuilder) fetch(raw string) ([]byte, string, *url.URL, error) {
-	body, contentType, base, err := b.fetchLimit(raw, maxBody)
+	body, contentType, base, err := b.fetchLimit(raw, maxBody, false)
 	media, _, _ := mime.ParseMediaType(contentType)
 	return body, media, base, err
 }
 
-func (b *offlineBuilder) fetchLimit(raw string, limit int) ([]byte, string, *url.URL, error) {
+func (b *offlineBuilder) fetchLimit(raw string, limit int, navigation bool) ([]byte, string, *url.URL, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return nil, "", nil, err
@@ -63,7 +64,7 @@ func (b *offlineBuilder) fetchLimit(raw string, limit int) ([]byte, string, *url
 	if err != nil {
 		return nil, "", nil, err
 	}
-	req.Header.Set("User-Agent", "Pocketmark/1.0 (offline archive)")
+	browserHeaders(req, navigation)
 	resp, err := b.client.Do(req)
 	if err != nil {
 		return nil, "", nil, err
@@ -141,7 +142,7 @@ func (b *offlineBuilder) css(text string, base *url.URL) string {
 
 func offline(ctx context.Context, rawURL string, dst io.Writer, client *http.Client) (OfflineReport, error) {
 	b := &offlineBuilder{ctx: ctx, client: client, remaining: 12 << 20}
-	body, contentType, base, err := b.fetchLimit(rawURL, maxBody)
+	body, contentType, base, err := b.fetchLimit(rawURL, maxBody, true)
 	if err != nil {
 		return b.report, err
 	}

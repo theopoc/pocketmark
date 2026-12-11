@@ -98,6 +98,11 @@ visible line breaks and omits hidden line numbers when copied. Saved content
 depends on what the source returned at capture time. Pages populated by
 JavaScript can be captured after rendering with the browser extension.
 
+Server captures send Chrome's request headers and TLS handshake, because many
+sites refuse clients they do not recognise as a browser. This does not run
+JavaScript: a site that answers with a challenge page or CAPTCHA still fails or
+saves the challenge, and is captured with the browser extension instead.
+
 HTML previews retain saved styles and embedded images/fonts up to the full
 20 MiB attachment limit, independently of the structured reader API's 2 MiB limit.
 They use an opaque CSP sandbox with scripts, forms, frames and network resources
