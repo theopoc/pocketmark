@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.0](https://github.com/theopoc/pocketmark/compare/v3.3.0...v3.4.0) (2026-12-11)
+
+
+### Features
+
+* **capture:** present server captures as Chrome ([#276](https://github.com/theopoc/pocketmark/issues/276)) ([8d6148c](https://github.com/theopoc/pocketmark/commit/8d6148c779783fe469e4b2693c6e96a8cb465792))
+
 ## [3.3.0](https://github.com/theopoc/pocketmark/compare/v3.2.0...v3.3.0) (2026-12-09)
 
 
