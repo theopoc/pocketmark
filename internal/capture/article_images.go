@@ -336,7 +336,7 @@ func (b *offlineBuilder) articleRaster(img articleImage, base *url.URL, limit in
 		if err != nil {
 			continue
 		}
-		data, _, _, err := b.fetchLimit(resolved.String(), limit)
+		data, _, _, err := b.fetchLimit(resolved.String(), limit, false)
 		if err != nil {
 			continue
 		}
