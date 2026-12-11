@@ -112,7 +112,7 @@ func TestHTTPPrivacyCorrelationAndStreaming(t *testing.T) {
 			t.Fatalf("uncorrelated: %v", entry)
 		}
 	}
-	if entries[1]["status"] != float64(201) || entries[1]["bytes_written"] != float64(8) {
+	if entries[1]["http.response.status_code"] != float64(201) || entries[1]["bytes_written"] != float64(8) {
 		t.Fatalf("request: %v", entries[1])
 	}
 	spans := exporter.GetSpans()
@@ -121,6 +121,40 @@ func TestHTTPPrivacyCorrelationAndStreaming(t *testing.T) {
 	}
 	if strings.Contains(fmt.Sprint(spans), "private-") {
 		t.Fatal("private input in traces")
+	}
+}
+
+func TestHTTPLogAndSpanShareAttributeNames(t *testing.T) {
+	var logs bytes.Buffer
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	t.Cleanup(func() { provider.Shutdown(context.Background()) })
+	o := testObserver(&logs)
+	o.tracer = provider.Tracer("test")
+	o.HTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/links/42", nil), "/api/links/{id}", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(201)
+	})
+	entries, spans := records(t, &logs), exporter.GetSpans()
+	if len(entries) != 1 || entries[0]["event"] != "http_request" || len(spans) != 1 {
+		t.Fatalf("logs: %v, spans: %v", entries, spans)
+	}
+	spanAttrs := map[string]any{}
+	for _, kv := range spans[0].Attributes {
+		spanAttrs[string(kv.Key)] = kv.Value.AsInterface()
+	}
+	for name, want := range map[string]any{"http.request.method": "POST", "http.route": "/api/links/{id}", "http.response.status_code": float64(201)} {
+		got := spanAttrs[name]
+		if n, ok := got.(int64); ok {
+			got = float64(n) // JSON numbers decode as float64
+		}
+		if entries[0][name] != want || got != want {
+			t.Errorf("%s: log %v, span %v, want %v", name, entries[0][name], spanAttrs[name], want)
+		}
+	}
+	for _, old := range []string{"method", "route", "status"} {
+		if _, ok := entries[0][old]; ok {
+			t.Errorf("legacy key %q still logged: %v", old, entries[0])
+		}
 	}
 }
 

@@ -59,7 +59,7 @@ func TestDatabaseFailureIsNotInvalidCredentials(t *testing.T) {
 		if err := json.NewDecoder(logs).Decode(&entry); err != nil {
 			t.Fatal(err)
 		}
-		if entry["level"] != "ERROR" || entry["error_code"] == nil || entry["request_id"] != w.Header().Get("X-Request-ID") {
+		if entry["level"] != "ERROR" || entry["error.type"] == nil || entry["request_id"] != w.Header().Get("X-Request-ID") {
 			t.Fatalf("uncorrelated failure: %v", entry)
 		}
 		if strings.Contains(fmt.Sprint(entry), "private-password") || strings.Contains(fmt.Sprint(entry), key) {
@@ -112,7 +112,7 @@ func TestCaptureQueueCorrelationAndOfflineFailure(t *testing.T) {
 	logs.Reset()
 	w = request(a, "POST", fmt.Sprintf("/api/links/%d/preserve", id), "", true, nil)
 	requireStatus(t, w, 400)
-	if !strings.Contains(logs.String(), `"error_code":"destination_blocked"`) || strings.Contains(logs.String(), "private-secret") {
+	if !strings.Contains(logs.String(), `"error.type":"destination_blocked"`) || strings.Contains(logs.String(), "private-secret") {
 		t.Fatalf("offline diagnostic: %s", logs.String())
 	}
 }
@@ -157,7 +157,7 @@ func TestExportLimitMarksPartialResponseAsFailed(t *testing.T) {
 	}
 	w := request(a, "GET", "/api/export/html", "", true, nil)
 	requireStatus(t, w, 200) // Headers and part of the file have already been written.
-	for _, want := range []string{`"error_code":"hierarchy_limit"`, `"outcome":"failed"`} {
+	for _, want := range []string{`"error.type":"hierarchy_limit"`, `"outcome":"failed"`} {
 		if !strings.Contains(logs.String(), want) {
 			t.Fatalf("partial export unreported: %s", logs.String())
 		}
