@@ -288,7 +288,7 @@ Small rectangular tags use the small 4px radius, the neutral `control-hover` fil
 
 ### Segmented control
 
-Quick filters beneath library search sit on a single recessed track. A raised white thumb in light mode and a pale teal thumb in dark mode mark the current destination. Fine dividers separate neighboring inactive segments. Center each label with its navigation icon and drop the icons when the track is too narrow. Keep the four labels on one line with 44px minimum targets on phones.
+Quick filters above library search sit on a single recessed track. A raised white thumb in light mode and a pale teal thumb in dark mode mark the current destination. Fine dividers separate neighboring inactive segments. Center each label with its navigation icon and drop the icons when the track is too narrow. Keep the four labels on one line with 44px minimum targets on phones.
 
 Tab enters the native radio group. Arrow keys switch destinations and slide the thumb into place over 180ms. Reduced motion makes the change immediate. Tag filters stay active when switching segments. A named collection leaves the four global destinations unselected.
 
@@ -362,7 +362,7 @@ Bookmark and bulk tag fields show each selected tag in a compact bordered chip w
 
 The library URL preserves the destination, search, selected tags, sorting, pagination, page size and tag-directory state. Back/Forward and reload restore that context, including scroll position from browser history. The heading and breadcrumb name the current destination. Selecting a tag narrows its results to bookmarks matching every selected tag. Bookmark tags, frequent tags and directory entries show selected tags with a check and a soft teal background.
 
-Show active filters between the quick filters and the results toolbar, including when the result list is empty. Give each selected tag a teal chip with its full name and a close icon. A neutral chip identifies the active search, and another the selected capture status. Each chip is one removal button. Chips wrap on narrow screens and provide 44px phone targets. Removing a tag focuses the next chip, the previous chip, or the library heading when all filters are gone. Removing the status chip focuses the Filter button.
+Show active filters between library search and the results toolbar, including when the result list is empty. Give each selected tag a teal chip with its full name and a close icon. A neutral chip identifies the active search, and another the selected capture status. Each chip is one removal button. Chips wrap on narrow screens and provide 44px phone targets. Removing a tag focuses the next chip, the previous chip, or the library heading when all filters are gone. Removing the status chip focuses the Filter button.
 
 Selection summaries show the total selected count. Bulk panels initialize a fresh form for the action chosen in the floating bar or phone sheet.
 

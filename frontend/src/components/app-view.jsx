@@ -276,24 +276,6 @@ export function AppView() {
               {"\n      "}
             </section>
             {"\n      "}
-            <div className="library-toolbar">
-              {"\n        "}
-              <label className="search-box">
-                <span data-icon="search" aria-hidden="true"></span>
-                <span className="sr-only">{"Search bookmarks"}</span>
-                <Input
-                  id="search"
-                  type="search"
-                  placeholder="Search bookmarks, tags, and content…"
-                  autoComplete="off"
-                />
-                <kbd aria-hidden="true" data-shortcut-hint>
-                  {"/"}
-                </kbd>
-              </label>
-              {"\n      "}
-            </div>
-            {"\n      "}
             <fieldset className="quick-filters">
               <legend className="sr-only">Filter bookmarks</legend>
               {[
@@ -316,6 +298,24 @@ export function AppView() {
                 </label>
               ))}
             </fieldset>
+            {"\n      "}
+            <div className="library-toolbar">
+              {"\n        "}
+              <label className="search-box">
+                <span data-icon="search" aria-hidden="true"></span>
+                <span className="sr-only">{"Search bookmarks"}</span>
+                <Input
+                  id="search"
+                  type="search"
+                  placeholder="Search bookmarks, tags, and content…"
+                  autoComplete="off"
+                />
+                <kbd aria-hidden="true" data-shortcut-hint>
+                  {"/"}
+                </kbd>
+              </label>
+              {"\n      "}
+            </div>
             {"\n      "}
             <div
               id="active-filters"
