@@ -67,7 +67,7 @@ func TestDatabaseConnectionFailureIsUnavailable(t *testing.T) {
 		}
 	}
 	message := Describe(err)
-	if HTTPStatus(err) != 503 || attributeMap(attrs)["error_code"] != "database_unreachable" || errnos > 1 ||
+	if HTTPStatus(err) != 503 || attributeMap(attrs)["error.type"] != "database_unreachable" || errnos > 1 ||
 		!strings.HasPrefix(message, "cannot connect to PostgreSQL") || strings.Contains(message, "private") {
 		t.Fatalf("status %d, attrs %v, message %q", HTTPStatus(err), attrs, message)
 	}

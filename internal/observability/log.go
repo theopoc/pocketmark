@@ -149,6 +149,6 @@ func (httpErrorWriter) Write(p []byte) (int, error) {
 	if bytes.HasPrefix(p, []byte("http: panic serving")) {
 		kind, level, message = "panic", slog.LevelError, "HTTP server recovered from a panic"
 	}
-	logEvent(context.Background(), slog.Default(), level, "http_server_error", message, "error_code", kind)
+	logEvent(context.Background(), slog.Default(), level, "http_server_error", message, "error.type", kind)
 	return len(p), nil
 }

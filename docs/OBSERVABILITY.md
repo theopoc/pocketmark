@@ -1,9 +1,10 @@
 # Observability
 
-Pocketmark writes structured JSON logs to **stderr** and serves authenticated
+Pocketmark writes structured JSON logs to **stdout** and serves authenticated
 Prometheus metrics at **`GET /metrics`**. Neither requires a telemetry exporter or
 an additional resident process. OpenTelemetry **traces** are optional and disabled
-by default. When enabled, backup metrics also export via OTLP/HTTP every 30 seconds. Logs remain on stderr.
+by default. When enabled, backup metrics also export via OTLP/HTTP every 30 seconds. Logs stay on stdout; a collector can
+[ship them as OpenTelemetry records](#shipping-logs-with-an-opentelemetry-collector).
 
 ## JSON logs
 
@@ -21,8 +22,8 @@ configuration errors, including tracing settings, are reported once by
 `process_failed`.
 
 HTTP events include a newly generated `request_id` (also returned as
-`X-Request-ID`), normalized `method`, registered `route` template, `status`,
-`duration_ms` and `bytes_written`. They cover authentication, origin and capacity
+`X-Request-ID`), normalized `http.request.method`, registered `http.route` template,
+`http.response.status_code`, `duration_ms` and `bytes_written`. They cover authentication, origin and capacity
 rejections as well as handlers. Successful health probes and metric scrapes log
 only at `DEBUG`; failures still log at `WARN`/`ERROR`. HTTP 4xx uses `WARN`, 5xx
 uses `ERROR`, and other requests use `INFO`. Handled failures emit a separate, correlated diagnostic event. Validation and
@@ -56,7 +57,7 @@ failures, HTTP 408, 425, 429, 500, 502, 503, 504) are retried automatically afte
 
 Logs, metrics and spans exclude raw paths, query strings, bookmark URLs, headers,
 cookies, passwords, request/response bodies, capture content and panic values.
-Errors expose `error_kind`, stable `error_code`, the underlying `error_type`,
+Errors expose `error_kind`, stable `error.type`, the underlying `exception.type`,
 known `operation` when available, and HTTP status, PostgreSQL SQLSTATE and system error codes. Codes
 separate blocked destinations, size/content/redirect limits, DNS failures,
 timeouts, permission errors and unexpected faults. `msg` holds the developer-owned
@@ -67,7 +68,7 @@ include up to 16 frames in `stack`: function names, basename and line only, with
 arguments, panic values, source text or absolute filesystem paths.
 A panic in a background worker does not stop the process. It is logged once at
 ERROR as `worker_panic`, with `worker` (`capture`, `ai_tag`, `backup_schedule`,
-`backup_notification` or `backup`), `error_code:"panic"` and `stack`, then the
+`backup_notification` or `backup`), `error.type:"panic"` and `stack`, then the
 worker waits for its next poll (2 seconds; 10 seconds for AI tagging). The job is not retried in a loop: a capture
 is marked failed (retry it from the library), an AI tagging job is dropped like a
 bookmark the provider cannot tag (even when the panic happens while its input is read), a backup run is finished as failed with
@@ -86,7 +87,7 @@ belong to the deployment.
 
 1. Find `request_id` from the response's `X-Request-ID` header, then collect all
    records with that ID. The extension CORS policy exposes this header too.
-2. Read the diagnostic event's `msg` for the cause, then `error_code`, `operation`,
+2. Read the diagnostic event's `msg` for the cause, then `error.type`, `operation`,
    native codes and `source`;
    use `http_request` for route, status, duration and final outcome. A 401/403 is
    an expected authentication/policy refusal; authentication storage outages are 503.
@@ -106,6 +107,102 @@ process boundary logs the handled failure once; an HTTP completion event adds
 outcome context rather than another copy of the cause. Codes/operation names are
 owned by application code, never derived from bookmark input. Increasing verbosity
 must not enable raw secrets, bodies, URLs or SQL in logs.
+
+## Shipping logs with an OpenTelemetry Collector
+
+Pocketmark does not export logs over OTLP itself. An optional collector, a separate
+process outside the application's memory budget, reads the container's log file,
+parses each JSON line, fills the OpenTelemetry log record envelope and exports it
+over OTLP/HTTP. Without that parsing the backend stores the whole JSON line as one
+text body, so severity, HTTP status and trace filters do not work. The
+[field mapping](LOGGING.md#otel-compliant-log-record) lists what each JSON field
+becomes.
+
+The recipe uses the collector's contrib distribution, reads Docker's `json-file`
+logs and exports to OpenObserve, whose logs endpoint is
+`https://<host>/api/{org}/v1/logs` and which authenticates with an `Authorization`
+header. Provide both through the collector's environment, from the deployment's
+secret configuration:
+
+```sh
+OPENOBSERVE_LOGS_ENDPOINT=https://<host>/api/{org}/v1/logs
+OPENOBSERVE_AUTHORIZATION=<complete Authorization header value>
+```
+
+<!-- collector-recipe -->
+
+```yaml
+receivers:
+  file_log:
+    include: [/var/lib/docker/containers/*/*-json.log]
+    operators:
+      - type: container
+        format: docker
+        add_metadata_from_filepath: false
+      - type: json_parser
+        parse_from: body
+        on_error: send_quiet
+        parse_ints: true
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: 2006-01-02T15:04:05.999999999Z07:00
+        severity:
+          parse_from: attributes.level
+      - type: trace_parser
+        if: attributes.trace_id != nil
+        trace_id:
+          parse_from: attributes.trace_id
+        span_id:
+          parse_from: attributes.span_id
+      - type: move
+        if: attributes.msg != nil
+        from: attributes.msg
+        to: body
+      - type: move
+        if: attributes.service != nil
+        from: attributes.service
+        to: resource["service.name"]
+processors:
+  transform:
+    log_statements:
+      - context: log
+        conditions:
+          - log.attributes["event"] != nil
+        statements:
+          - set(log.event_name, log.attributes["event"])
+          - delete_matching_keys(log.attributes, "^(event|time|level|trace_id|span_id)$")
+exporters:
+  otlp_http:
+    logs_endpoint: ${env:OPENOBSERVE_LOGS_ENDPOINT}
+    headers:
+      Authorization: ${env:OPENOBSERVE_AUTHORIZATION}
+service:
+  pipelines:
+    logs:
+      receivers: [file_log]
+      processors: [transform]
+      exporters: [otlp_http]
+```
+
+- `container` unwraps Docker's log line; `json_parser` turns the JSON keys into
+  attributes, keeping integers as integers, then sets the record's timestamp from
+  `time` (when the event happened, not when it was ingested) and its severity from
+  `level`: `DEBUG` 5, `INFO` 9, `WARN` 13, `ERROR` 17, `FATAL` 21.
+- `trace_parser` fills the native trace and span IDs, and the `move` operators set
+  the body from `msg` and the resource's `service.name` from `service`. The
+  `transform` processor sets the event name from `event`, then drops the keys already
+  copied into the envelope. Every other key stays an attribute under its own name,
+  next to the collector's own `log.iostream` and `log.file.name`.
+- Lines that are not Pocketmark records, such as other containers' output, are
+  forwarded with the raw line as body; they do not stop the pipeline.
+
+This is an example to adapt to the deployment, not a supported configuration: the
+log path (mounted read-only into the collector), which containers `include`
+matches, where reading resumes after a collector restart, and the exporter all
+depend on it. It was validated with `otelcol-contrib validate` on OpenTelemetry
+Collector contrib 0.167.0, which checks syntax only: nothing was exported to a
+real OpenObserve instance.
 
 ## Prometheus metrics
 
@@ -225,7 +322,7 @@ several replicas, `max` keeps the freshest heartbeat:
 | Queue gauges unavailable | `max(pocketmark_queue_metrics_up) == 0` for 5m |
 | Capture backlog slow | `max(pocketmark_queue_oldest_age_seconds{queue="capture"}) > 3600` |
 
-A stuck alert means the loop is blocked or failing every iteration: search stderr
+A stuck alert means the loop is blocked or failing every iteration: search the logs
 for `worker_panic`, `capture_queue_failed`, `ai_tag_queue_unavailable` or
 `backup_*_failed`. A slow
 backlog with fresh heartbeats means the worker is alive but behind, for example
@@ -317,4 +414,4 @@ Example PromQL rules for one Pocketmark installation:
 | Retention failed | `max(increase(pocketmark_backup_retention_errors_total[15m])) > 0` |
 | Daily backup overdue | `(time() - max(pocketmark_backup_last_success_timestamp_seconds) > 36 * 3600) and (max(pocketmark_backup_enabled) == 1)` |
 
-Adjust freshness to the chosen schedule and allow a grace period for the first run. Replicas read shared database counters. Aggregate by installation with `max` to avoid counting the same event twice. Search stderr by `backup_id` to correlate queue, stage and completion. Failure events include attempt, operation, classified cause and retry delay.
+Adjust freshness to the chosen schedule and allow a grace period for the first run. Replicas read shared database counters. Aggregate by installation with `max` to avoid counting the same event twice. Search the logs by `backup_id` to correlate queue, stage and completion. Failure events include attempt, operation, classified cause and retry delay.

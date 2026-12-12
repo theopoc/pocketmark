@@ -103,8 +103,8 @@ func resetAccountFromInput(s *store.Store, input io.Reader) error {
 }
 
 func main() {
-	if err := observability.ConfigureLogging(os.Stderr, os.Getenv("POCKETMARK_LOG_LEVEL")); err != nil {
-		observability.ConfigureLogging(os.Stderr, "INFO")
+	if err := observability.ConfigureLogging(os.Stdout, os.Getenv("POCKETMARK_LOG_LEVEL")); err != nil {
+		_ = observability.ConfigureLogging(os.Stdout, "INFO") // "INFO" is always valid
 		observability.Fatal(context.Background(), "logging_configuration_failed", err)
 		os.Exit(1)
 	}

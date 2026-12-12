@@ -43,8 +43,14 @@ func TestObservabilityProtectsMetricsAndCountsEarlyRejections(t *testing.T) {
 	if strings.Contains(w.Body.String(), "private-") || strings.Contains(logs.String(), "private-") {
 		t.Fatal("request data leaked")
 	}
-	if strings.Contains(logs.String(), `"route":"/metrics","status":200`) {
+	if strings.Contains(logs.String(), `"http.route":"/metrics","http.response.status_code":200`) {
 		t.Fatal("successful scrapes should only be debug logs")
+	}
+	// "event" sits between the two keys in a JSON line, so also check each line.
+	for _, line := range strings.Split(logs.String(), "\n") {
+		if strings.Contains(line, `"http.route":"/metrics"`) && strings.Contains(line, `"http.response.status_code":200`) {
+			t.Fatalf("successful scrapes should only be debug logs: %s", line)
+		}
 	}
 }
 

@@ -28,19 +28,20 @@ func TestErrorDiagnosticsPreserveSafeCauses(t *testing.T) {
 		err        error
 		kind, code string
 		status     int
+		typ        string
 	}{
-		{"policy", fault.New("capture", "destination_blocked", "private-policy"), "capture", "destination_blocked", 400},
-		{"upstream", &capture.HTTPStatusError{StatusCode: 503}, "http", "upstream_status", 502},
-		{"dns", &net.DNSError{Name: "private-host", Err: "private-text", IsNotFound: true}, "dns", "dns_not_found", 502},
-		{"disk", &os.PathError{Op: "write", Path: "private-path", Err: syscall.ENOSPC}, "io", "system_error", 500},
-		{"database", &pgconn.PgError{Code: "55P03"}, "database", "postgresql", 503},
-		{"validation", fault.Invalid("private-validation"), "validation", "invalid_input", 400},
-		{"unknown", errors.New("private-unexpected"), "internal", "unexpected", 500},
+		{"policy", fault.New("capture", "destination_blocked", "private-policy"), "capture", "destination_blocked", 400, "*fault.Error"},
+		{"upstream", &capture.HTTPStatusError{StatusCode: 503}, "http", "upstream_status", 502, "*capture.HTTPStatusError"},
+		{"dns", &net.DNSError{Name: "private-host", Err: "private-text", IsNotFound: true}, "dns", "dns_not_found", 502, "*net.DNSError"},
+		{"disk", &os.PathError{Op: "write", Path: "private-path", Err: syscall.ENOSPC}, "io", "system_error", 500, "syscall.Errno"},
+		{"database", &pgconn.PgError{Code: "55P03"}, "database", "postgresql", 503, "*pgconn.PgError"},
+		{"validation", fault.Invalid("private-validation"), "validation", "invalid_input", 400, "*fault.Error"},
+		{"unknown", errors.New("private-unexpected"), "internal", "unexpected", 500, "*errors.errorString"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := fault.Wrap("capture.http", &url.Error{Op: "Get", URL: "https://private-host/?secret=private-token", Err: fmt.Errorf("private-wrapper: %w", tc.err)})
 			attrs := attributeMap(ErrorAttrs(err))
-			if attrs["error_kind"] != tc.kind || attrs["error_code"] != tc.code || attrs["operation"] != "capture.http" || HTTPStatus(err) != tc.status {
+			if attrs["error_kind"] != tc.kind || attrs["error.type"] != tc.code || attrs["exception.type"] != tc.typ || attrs["operation"] != "capture.http" || HTTPStatus(err) != tc.status {
 				t.Fatalf("diagnostic: %v, status %d", attrs, HTTPStatus(err))
 			}
 			if strings.Contains(fmt.Sprint(attrs), "private-") {
@@ -77,7 +78,7 @@ func TestCaptureRetainsFetchAndSaveFailures(t *testing.T) {
 	if entry["level"] != "ERROR" || entry["capture_id"] == "" || entry["canceled"] != true {
 		t.Fatalf("capture: %v", entry)
 	}
-	if entry["fetch_error"].(map[string]any)["error_code"] != "deadline_exceeded" || entry["save_error"].(map[string]any)["errno"] != float64(syscall.ENOSPC) {
+	if entry["fetch_error"].(map[string]any)["error.type"] != "deadline_exceeded" || entry["save_error"].(map[string]any)["errno"] != float64(syscall.ENOSPC) {
 		t.Fatalf("causes lost: %v", entry)
 	}
 	if strings.Contains(fmt.Sprint(entry), "private-path") {
@@ -97,7 +98,7 @@ func TestStreamFailureMarksLogMetricAndSpan(t *testing.T) {
 		Error(r.Context(), "export_failed", errors.New("private-error"))
 	})
 	entries := records(t, &logs)
-	if entries[1]["status"] != float64(200) || entries[1]["outcome"] != "failed" || entries[1]["level"] != "ERROR" {
+	if entries[1]["http.response.status_code"] != float64(200) || entries[1]["outcome"] != "failed" || entries[1]["level"] != "ERROR" {
 		t.Fatalf("stream outcome: %v", entries)
 	}
 	if o.measurements.httpErrors.Load() != 1 || exporter.GetSpans()[0].Status.Code != codes.Error {

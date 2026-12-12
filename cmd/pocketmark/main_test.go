@@ -194,7 +194,7 @@ func TestForcedShutdownIsDiagnosable(t *testing.T) {
 		t.Fatal("active request was not forcibly closed")
 	}
 	<-done
-	for _, want := range []string{`"event":"server_shutdown_failed"`, `"operation":"http.shutdown"`, `"error_code":"deadline_exceeded"`} {
+	for _, want := range []string{`"event":"server_shutdown_failed"`, `"operation":"http.shutdown"`, `"error.type":"deadline_exceeded"`} {
 		if !strings.Contains(logs.String(), want) {
 			t.Fatalf("missing shutdown diagnostic: %s", logs.String())
 		}
