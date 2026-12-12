@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.1.0](https://github.com/theopoc/pocketmark/compare/v4.0.0...v4.1.0) (2026-12-12)
+
+
+### Features
+
+* **library:** place quick filters above the search field ([#282](https://github.com/theopoc/pocketmark/issues/282)) ([a4539eb](https://github.com/theopoc/pocketmark/commit/a4539ebcd1b5afe1b76e0c066983615e2058d6c7))
+* **ui:** replace the capture status selector with a Filter menu ([#280](https://github.com/theopoc/pocketmark/issues/280)) ([e1329af](https://github.com/theopoc/pocketmark/commit/e1329af0a6d8fd7a6201573791b6f18d5dae27d2))
+
 ## [4.0.0](https://github.com/theopoc/pocketmark/compare/v3.3.0...v4.0.0) (2026-12-12)
 
 
