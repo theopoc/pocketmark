@@ -115,10 +115,17 @@ try {
   const touchHeights = await touchPage.evaluate(() => {
     document.getElementById('app-view').hidden = false;
     document.getElementById('pagination').hidden = false;
-    return { coarse: matchMedia('(pointer: coarse)').matches, heights: ['previous-page', 'next-page', 'filter-toggle'].map(id => document.getElementById(id).getBoundingClientRect().height) };
+    document.getElementById('filter-menu').hidden = false;
+    const height = node => node.getBoundingClientRect().height, heightOf = id => height(document.getElementById(id));
+    return {
+      coarse: matchMedia('(pointer: coarse)').matches,
+      heights: [...['previous-page', 'next-page'].map(heightOf), ...[...document.querySelectorAll('#filter-menu button')].map(height)],
+      toolbar: ['filter-toggle', 'refresh-button', 'sort-toggle'].map(heightOf),
+    };
   });
   assert.ok(touchHeights.coarse, 'tablet context emulates a coarse pointer');
   for (const height of touchHeights.heights) assert.ok(height >= 44, `button height ${height} on a 1024px touch screen`);
+  assert.equal(new Set(touchHeights.toolbar).size, 1, `toolbar buttons share one height: ${touchHeights.toolbar}`);
   await tablet.close();
   console.log('Selector keyboard, synchronization and viewport checks passed in both themes.');
 } finally { await browser.close(); }

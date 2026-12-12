@@ -268,7 +268,7 @@ h1 { font-size: 26px; line-height: 1.3; font-weight: 650; letter-spacing: -.7px;
 .filter-menu .card-state .icon { width: 14px; height: 14px; }
 /* Badge tooltips describe a bookmark, not a filter choice. */
 .filter-menu .card-state { pointer-events: none; }
-@media (max-width: 600px), (pointer: coarse) { #filter-toggle, .filter-menu button { min-height: 44px; } }
+@media (max-width: 600px), (pointer: coarse) { .filter-menu button { min-height: 44px; } }
 .inline-check { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-size: 12px; font-weight: 400; color: var(--muted); }
 input[type=checkbox] { width: 15px; height: 15px; padding: 0; flex-shrink: 0; accent-color: var(--accent); cursor: pointer; margin: 0; }
 .view-switch { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
@@ -779,7 +779,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .library-view-controls { display: contents; }
   .sort-menu { right: 0; max-width: calc(100vw - 32px); }
   .sort-menu button { min-height: 44px; }
-  #sort-toggle { min-height: 44px; }
+  #sort-toggle, #filter-toggle { min-height: 44px; }
   .inline-check { min-height: 32px; }
   .results-bar { padding: 12px 0; gap: 8px; }
   .results-tools { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
