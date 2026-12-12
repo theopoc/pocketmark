@@ -17,6 +17,7 @@ export const iconPaths = {
   search: ["M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0", "m15 15 6 6"],
   refresh: ["M20 7a9 9 0 1 0 1 9", "M20 2v6h-6"],
   spinner: ["M21 12a9 9 0 1 1-9-9"],
+  filter: ["M3 6h18M7 12h10M10 18h4"],
   sort: ["M3 5h10M3 10h7M3 15h4", "M17 4v16m-4-4 4 4 4-4"],
   grid: ["M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
   list: ["M9 5h12M9 12h12M9 19h12M3 5h.01M3 12h.01M3 19h.01"],

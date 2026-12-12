@@ -27,14 +27,24 @@ try {
       PocketmarkSelect.enhanceAll(document);
       document.getElementById('bookmark-dialog').showModal();
     }, theme);
-    const selectIDs = ['session-idle', 'status-filter', 'tags-letter-picker', 'bookmark-collection', 'collection-parent', 'asset-viewer-select', 'annotation-color', 'page-size'];
+    const selectIDs = ['session-idle', 'tags-letter-picker', 'bookmark-collection', 'collection-parent', 'asset-viewer-select', 'annotation-color', 'page-size'];
     assert.deepEqual(await page.locator('.app-select-trigger').evaluateAll(nodes => nodes.map(node => node.id).sort()),
       selectIDs.map(id => id + '-trigger').sort(), 'all single-select controls in the app shell are enhanced');
     assert.equal(await page.locator('#bulk-collection-trigger').count(), 0, 'hidden bulk picker remains untouched');
     if (width >= 601) {
-      const type = id => page.locator(`#${id}-trigger`).evaluate(node => { const style = getComputedStyle(node); return `${style.fontSize} ${style.fontWeight}`; });
-      assert.equal(await type('page-size'), await type('status-filter'), 'compact library pickers share one type size');
+      const type = id => page.locator(`#${id}`).evaluate(node => { const style = getComputedStyle(node); return `${style.fontSize} ${style.fontWeight}`; });
+      assert.equal(await type('page-size-trigger'), await type('filter-toggle'), 'compact library controls share one type size');
     }
+    const filterRects = await page.evaluate(() => {
+      const menu = document.getElementById('filter-menu'), count = document.getElementById('filter-count'); menu.hidden = count.hidden = false;
+      const box = node => { const { left, right, height } = node.getBoundingClientRect(); return { left, right, height, center: (left + right) / 2 }; };
+      const rects = { button: box(document.getElementById('filter-toggle')), menu: box(menu), options: [...menu.querySelectorAll('button')].map(box) };
+      menu.hidden = count.hidden = true; return rects;
+    });
+    assert.equal(filterRects.options.length, 2, 'the status filter offers Captured and Capture failed');
+    assert.ok(filterRects.menu.left >= 0 && filterRects.menu.right <= width, `filter menu outside viewport: ${JSON.stringify(filterRects.menu)}`);
+    assert.ok(Math.abs(filterRects.menu.center - filterRects.button.center) <= 1, 'filter menu is centered under its button');
+    if (width <= 600) for (const { height } of [filterRects.button, ...filterRects.options]) assert.ok(height >= 44, `filter target height ${height} at ${width}px`);
     const trigger = page.getByRole('combobox', { name: 'Collection', exact: true });
     await page.locator('label[for="bookmark-collection-trigger"]').click();
     assert.equal(await trigger.evaluate(element => element === document.activeElement), true, 'label focuses custom control');
@@ -105,10 +115,10 @@ try {
   const touchHeights = await touchPage.evaluate(() => {
     document.getElementById('app-view').hidden = false;
     document.getElementById('pagination').hidden = false;
-    return { coarse: matchMedia('(pointer: coarse)').matches, heights: ['previous-page', 'next-page'].map(id => document.getElementById(id).getBoundingClientRect().height) };
+    return { coarse: matchMedia('(pointer: coarse)').matches, heights: ['previous-page', 'next-page', 'filter-toggle'].map(id => document.getElementById(id).getBoundingClientRect().height) };
   });
   assert.ok(touchHeights.coarse, 'tablet context emulates a coarse pointer');
-  for (const height of touchHeights.heights) assert.ok(height >= 44, `pagination button height ${height} on a 1024px touch screen`);
+  for (const height of touchHeights.heights) assert.ok(height >= 44, `button height ${height} on a 1024px touch screen`);
   await tablet.close();
   console.log('Selector keyboard, synchronization and viewport checks passed in both themes.');
 } finally { await browser.close(); }

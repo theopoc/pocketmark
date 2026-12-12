@@ -201,7 +201,8 @@ export function createApplication() {
       );
     syncSortMenu();
     syncStatusFilter();
-    closeSortMenu();
+    sortMenu.close();
+    filterMenu.close();
     $("tags-view").hidden = !showingTags;
     $("library-view").hidden = showingTags;
     if (!initial && previous !== workspace.routeSearch(route())) bulk.clear();
@@ -1080,7 +1081,7 @@ export function createApplication() {
       status: state.status && workspace.captureStatuses[state.status],
       onClearStatus: () => {
         setStatusFilter("");
-        $("status-filter-trigger").focus();
+        $("filter-toggle").focus();
       },
     });
     root.hidden = !state.query && !state.activeTags.length && !state.status;
@@ -2559,9 +2560,99 @@ export function createApplication() {
     $("collection-name").focus();
   }
 
+  // Toolbar menus share one keyboard and dismissal contract. Choosing an option
+  // closes the menu first, so focus is back on its button before results change.
+  function createMenu(toggle, menu, options, isCurrent, choose) {
+    function close(focus = false) {
+      menu.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      if (focus) toggle.focus();
+    }
+    function open() {
+      menu.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+      (options.find(isCurrent) || options[0]).focus();
+    }
+    lifecycle.listen(toggle, "click", () => {
+      if (menu.hidden) open();
+      else close();
+    });
+    // Focus moves between button and options, so a held Enter would keep
+    // reopening the menu and choosing again.
+    const ignoreHeldEnter = (event) => {
+      if (event.key === "Enter" && event.repeat) event.preventDefault();
+    };
+    lifecycle.listen(toggle, "keydown", (event) => {
+      ignoreHeldEnter(event);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        open();
+      }
+    });
+    lifecycle.listen(menu, "click", (event) => {
+      const option = options.find((item) => item.contains(event.target));
+      if (!option) return;
+      close(true);
+      choose(option);
+    });
+    lifecycle.listen(menu, "keydown", (event) => {
+      ignoreHeldEnter(event);
+      const index = options.indexOf(document.activeElement);
+      let next;
+      if (event.key === "ArrowDown") next = (index + 1) % options.length;
+      if (event.key === "ArrowUp")
+        next = (index - 1 + options.length) % options.length;
+      if (event.key === "Home") next = 0;
+      if (event.key === "End") next = options.length - 1;
+      if (next !== undefined) {
+        event.preventDefault();
+        options[next].focus();
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close(true);
+      }
+      if (event.key === "Tab") {
+        close(true);
+        if (event.shiftKey) event.preventDefault();
+      }
+    });
+    lifecycle.listen(document, "pointerdown", (event) => {
+      if (
+        !menu.hidden &&
+        !menu.contains(event.target) &&
+        !toggle.contains(event.target)
+      )
+        close();
+    });
+    lifecycle.listen(document, "focusin", (event) => {
+      if (
+        !menu.hidden &&
+        !menu.contains(event.target) &&
+        event.target !== toggle
+      )
+        close();
+    });
+    return { close };
+  }
+
+  const statusOptions = [
+    ...$("filter-menu").querySelectorAll("[data-status-filter]"),
+  ];
   function syncStatusFilter() {
-    $("status-filter").value = state.status;
-    PocketmarkSelect.sync($("status-filter"));
+    for (const option of statusOptions)
+      option.setAttribute(
+        "aria-checked",
+        String(option.dataset.statusFilter === state.status),
+      );
+    const label = state.status
+      ? `Filter: ${workspace.captureStatuses[state.status]}`
+      : "Filter by capture status";
+    $("filter-toggle").setAttribute("aria-label", label);
+    $("filter-toggle").title = label;
+    $("filter-toggle").classList.toggle("is-filtered", !!state.status);
+    $("filter-count").hidden = !state.status;
   }
   function setStatusFilter(status) {
     if (state.status === status) return;
@@ -2574,8 +2665,14 @@ export function createApplication() {
     commitRoute();
     refresh();
   }
-  lifecycle.listen($("status-filter"), "change", (event) =>
-    setStatusFilter(event.target.value),
+  const filterMenu = createMenu(
+    $("filter-toggle"),
+    $("filter-menu"),
+    statusOptions,
+    (option) => option.dataset.statusFilter === state.status,
+    // Choosing the current status again clears the filter.
+    ({ dataset: { statusFilter } }) =>
+      setStatusFilter(statusFilter === state.status ? "" : statusFilter),
   );
 
   const sortOptions = [...$("sort-menu").querySelectorAll("[data-sort]")];
@@ -2593,75 +2690,20 @@ export function createApplication() {
     $("sort-toggle").setAttribute("aria-label", label);
     $("sort-toggle").title = label;
   }
-  function closeSortMenu(focus = false) {
-    $("sort-menu").hidden = true;
-    $("sort-toggle").setAttribute("aria-expanded", "false");
-    if (focus) $("sort-toggle").focus();
-  }
-  function openSortMenu() {
-    $("sort-menu").hidden = false;
-    $("sort-toggle").setAttribute("aria-expanded", "true");
-    sortOptions.find((option) => option.dataset.sort === state.sort).focus();
-  }
-  lifecycle.listen($("sort-toggle"), "click", () => {
-    if ($("sort-menu").hidden) openSortMenu();
-    else closeSortMenu();
-  });
-  lifecycle.listen($("sort-toggle"), "keydown", (event) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      openSortMenu();
-    }
-  });
-  lifecycle.listen($("sort-menu"), "click", (event) => {
-    const option = event.target.closest("[data-sort]");
-    if (!option) return;
-    closeSortMenu(true);
-    if (state.sort === option.dataset.sort) return;
-    state.sort = option.dataset.sort;
-    state.page = 1;
-    syncSortMenu();
-    commitRoute();
-    refresh();
-  });
-  lifecycle.listen($("sort-menu"), "keydown", (event) => {
-    const index = sortOptions.indexOf(document.activeElement);
-    let next;
-    if (event.key === "ArrowDown") next = (index + 1) % sortOptions.length;
-    if (event.key === "ArrowUp")
-      next = (index - 1 + sortOptions.length) % sortOptions.length;
-    if (event.key === "Home") next = 0;
-    if (event.key === "End") next = sortOptions.length - 1;
-    if (next !== undefined) {
-      event.preventDefault();
-      sortOptions[next].focus();
-    }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      closeSortMenu(true);
-    }
-    if (event.key === "Tab") {
-      closeSortMenu(true);
-      if (event.shiftKey) event.preventDefault();
-    }
-  });
-  lifecycle.listen(document, "pointerdown", (event) => {
-    if (
-      !$("sort-menu").hidden &&
-      !$("sort-menu").contains(event.target) &&
-      !$("sort-toggle").contains(event.target)
-    )
-      closeSortMenu();
-  });
-  lifecycle.listen(document, "focusin", (event) => {
-    if (
-      !$("sort-menu").hidden &&
-      !$("sort-menu").contains(event.target) &&
-      event.target !== $("sort-toggle")
-    )
-      closeSortMenu();
-  });
+  const sortMenu = createMenu(
+    $("sort-toggle"),
+    $("sort-menu"),
+    sortOptions,
+    (option) => option.dataset.sort === state.sort,
+    (option) => {
+      if (state.sort === option.dataset.sort) return;
+      state.sort = option.dataset.sort;
+      state.page = 1;
+      syncSortMenu();
+      commitRoute();
+      refresh();
+    },
+  );
   lifecycle.listen($("upload-file-button"), "click", () =>
     $("library-file").click(),
   );
