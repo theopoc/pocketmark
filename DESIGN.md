@@ -276,7 +276,8 @@ Radii come from one scale: 4, 6, 10, 12, 14, 16, 18, 20 and 24px, plus 999px for
 ### Buttons
 Center button text horizontally and vertically within the control. When an icon
 accompanies a label, center the icon and label together as one group. Navigation
-and menu rows retain their documented left-aligned layout.
+and menu rows retain their documented left-aligned layout, except the centered badges of the Filter
+menu.
 
 Compact and direct. Primary actions use teal with `--on-accent` text, subtle actions use the active theme’s neutral control surface and border, and icon actions use transparent backgrounds. Primary and subtle controls use the shared control radius and label type. Hover changes background or border with (160ms ease-out) transitions. Keyboard focus has a (2px) outline and (3px) offset; disabled buttons use (.48) opacity. Phone actions increase their target dimensions where the layout requires it.
 
