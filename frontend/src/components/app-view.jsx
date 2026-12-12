@@ -1,6 +1,7 @@
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import workspace from "../features/workspace.js";
+import { CaptureStatus } from "../features/library/capture-status";
 import { AccountPanels } from "../features/settings/account-panels";
 import { SettingsGuides } from "../features/settings/guides";
 import { SettingsFrame } from "../features/settings/frame";
@@ -370,21 +371,55 @@ export function AppView() {
                 {"\n        "}
                 <div className="library-view-controls">
                   {"\n          "}
-                  <select
-                    id="status-filter"
-                    aria-label="Filter by capture status"
-                    title="Filter by capture status"
-                    defaultValue=""
-                  >
-                    <option value="">{"All statuses"}</option>
-                    {Object.entries(workspace.captureStatuses).map(
-                      ([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ),
-                    )}
-                  </select>
+                  <div className="filter-control">
+                    <Button
+                      id="filter-toggle"
+                      className="button subtle"
+                      type="button"
+                      aria-label="Filter by capture status"
+                      title="Filter by capture status"
+                      aria-haspopup="menu"
+                      aria-controls="filter-menu"
+                      aria-expanded="false"
+                    >
+                      <span data-icon="filter" aria-hidden="true"></span>
+                      {"Filter"}
+                      <span
+                        id="filter-count"
+                        className="filter-count"
+                        aria-hidden="true"
+                        hidden
+                      >
+                        {"1"}
+                      </span>
+                    </Button>
+                    <div
+                      id="filter-menu"
+                      className="sort-menu filter-menu"
+                      role="menu"
+                      aria-labelledby="filter-menu-title"
+                      hidden
+                    >
+                      <p id="filter-menu-title" className="sort-menu-title">
+                        {"Capture status"}
+                      </p>
+                      {["ready", "failed"].map((status) => (
+                        <Button
+                          key={status}
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked="false"
+                          data-status-filter={status}
+                          tabIndex="-1"
+                        >
+                          <CaptureStatus
+                            status={status}
+                            label={workspace.captureStatuses[status]}
+                          />
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
                   {"\n          "}
                   <Button
                     id="refresh-button"
