@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.0.0](https://github.com/theopoc/pocketmark/compare/v3.3.0...v4.0.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **observability:** server logs are written to stdout instead of stderr. Log attributes are renamed: on http_request, method becomes http.request.method, route becomes http.route and status becomes http.response.status_code; on every failure record, error_code becomes error.type and error_type becomes exception.type. Log pipelines, alerts and saved queries that read stderr or the old names must be updated. The backup journal (diagnostic.error_code in the database, the API and the backup_finished log) and metric labels are unchanged.
+
+### Features
+
+* **capture:** present server captures as Chrome ([#276](https://github.com/theopoc/pocketmark/issues/276)) ([8d6148c](https://github.com/theopoc/pocketmark/commit/8d6148c779783fe469e4b2693c6e96a8cb465792))
+* **observability:** log to stdout with OTel semconv attribute names ([#279](https://github.com/theopoc/pocketmark/issues/279)) ([9bec4c7](https://github.com/theopoc/pocketmark/commit/9bec4c7769064b8562a4829d6ac948cb1f486cc7))
+
 ## [3.3.0](https://github.com/theopoc/pocketmark/compare/v3.2.0...v3.3.0) (2026-12-09)
 
 
