@@ -6,7 +6,7 @@ PostgreSQL stores the library. The Go process serves requests and handles captur
 
 ## Start locally
 
-Requirements include Go from `go.mod`, Node.js 24, npm and Make. Start PostgreSQL 18 with a dedicated empty database owned by the application role. Its installation must provide the trusted extensions `unaccent` and `fuzzystrmatch`. Install PostgreSQL 18 client tools for native backup and restore. For the packaged database and client use the Compose quick start in the README.
+Requirements include Go from `go.mod`, Node.js from `.nvmrc`, npm and Make. Start PostgreSQL 18 with a dedicated empty database owned by the application role. Its installation must provide the trusted extensions `unaccent` and `fuzzystrmatch`. Install PostgreSQL 18 client tools for native backup and restore. For the packaged database and client use the Compose quick start in the README.
 
 ```sh
 export POCKETMARK_DATABASE_URL='postgresql://pocketmark@localhost/pocketmark'
