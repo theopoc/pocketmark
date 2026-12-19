@@ -35,7 +35,7 @@ Import application modules through the React entry. `make frontend` compiles has
 
 ## Extension
 
-`background.js` owns the single task, capture/upload progression, manual retry and upload reconciliation. `job-store.js` owns IndexedDB opening, connection invalidation and atomic metadata/blob storage. A failed opening must permit a later attempt in the same worker. A transaction abort must not publish partial state, including when cloning a value fails synchronously.
+`background.js` owns the single task, capture/upload progression, manual retry and upload reconciliation. It also owns the recapture of failed bookmarks, a separate run with its own state that never uses the save task or its stored files. `job-store.js` owns IndexedDB opening, connection invalidation and atomic metadata/blob storage. A failed opening must permit a later attempt in the same worker. A transaction abort must not publish partial state, including when cloning a value fails synchronously.
 
 Workflow tests use an in-memory adapter to control capture/network failures. Storage tests separately execute the real IndexedDB adapter with controlled transaction events. Disposable browser checks qualify actual blob persistence and rollback; they do not establish physical-device or all-browser compatibility. [Dated client evidence](REAL_CLIENTS.md).
 
