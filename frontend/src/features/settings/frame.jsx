@@ -34,15 +34,14 @@ export function SettingsFrame({ children }) {
           />
           <span>Pocketmark</span>
         </Button>
-        <span className="muted">Personal library</span>
         <Button
           type="button"
           className="desk-library"
           data-settings-back
           aria-label="Back to library"
         >
-          <Icon name="library" />
-          <span>Library</span>
+          <Icon name="arrow-left" />
+          <span>Back to library</span>
         </Button>
         <Button
           className="button subtle theme-toggle"

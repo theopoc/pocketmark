@@ -263,6 +263,8 @@ jobs:
           context: .
           load: true
           tags: pocketmark:ci
+          # A cached `apk upgrade` layer hides package fixes from the scan below.
+          no-cache-filters: runtime
           cache-from: type=gha
           cache-to: type=gha,mode=max
           # A cached `apk upgrade` layer keeps the packages of the day it was built,

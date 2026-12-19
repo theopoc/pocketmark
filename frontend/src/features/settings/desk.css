@@ -75,9 +75,6 @@
 #settings-page .settings-navigation button[data-settings-section] {
   margin-top: 0;
 }
-#settings-page .settings-topbar .theme-toggle {
-  margin-left: 0;
-}
 .desk-library,
 .desk-path button {
   display: inline-flex;
@@ -91,9 +88,15 @@
   padding: 0;
 }
 .desk-library {
-  margin-left: auto;
   min-width: 36px;
   justify-content: center;
+}
+/* Divider between the brand and the back link; 8px margin + 8px gap = the 16px the topbar uses. */
+.desk-library::before {
+  content: "";
+  height: 18px;
+  border-left: 1px solid var(--line);
+  margin-right: 8px;
 }
 .desk-library .icon,
 .desk-path .icon {
@@ -248,7 +251,8 @@
   .desk-path button {
     min-height: 44px;
   }
-  .desk-library span {
+  .desk-library span,
+  .desk-library::before {
     display: none;
   }
   .desk-intro h1,
