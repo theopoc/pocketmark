@@ -7,6 +7,9 @@ export async function openNavigation(page) {
   // A viewport resize can precede the media-query event that moves the navigation.
   const opener = page.locator(`#open-navigation[aria-controls="${desktop ? 'sidebar' : 'navigation-dialog'}"]`);
   if (desktop) {
+    // press() does not wait for visibility: while a reloaded page still checks
+    // its session, the hidden opener cannot take focus and the key is lost.
+    await opener.waitFor({ state: 'visible' });
     await opener.press('Enter');
   } else if (!await page.locator('#navigation-dialog').evaluate(node => node.open)) {
     await opener.click();
