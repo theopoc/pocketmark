@@ -31,7 +31,6 @@
 .showing-settings #settings-page [data-settings-panel] { margin: 0; padding: 0; border: 0; }
 .showing-settings .settings-topbar { display: flex; align-items: center; gap: 16px; height: var(--settings-header-height); padding: 0 32px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; background: var(--paper); }
 .showing-settings .settings-topbar .brand { border: 0; background: transparent; padding: 0; color: var(--ink); }
-.showing-settings .settings-topbar > .muted { border-left: 1px solid var(--line); padding-left: 16px; font-size: 13px; }
 .showing-settings .settings-topbar .theme-toggle { margin-left: auto; }
 .showing-settings .settings-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: calc(100dvh - var(--settings-header-height)); background: var(--sidebar); }
 .showing-settings .settings-navigation { display: flex; flex-direction: column; padding: 24px 14px 16px; border-right: 1px solid var(--line); background: var(--sidebar); position: sticky; top: var(--settings-header-height); align-self: start; height: calc(100dvh - var(--settings-header-height)); overflow-y: auto; }
@@ -57,7 +56,6 @@
 }
 @media (max-width: 600px) {
   .showing-settings .settings-topbar { padding-inline: 12px; gap: 12px; }
-  .showing-settings .settings-topbar > .muted { display: none; }
   .showing-settings .settings-topbar .brand { min-height: 44px; }
   .showing-settings .settings-workspace { padding: 22px 16px 40px; }
   .showing-settings .settings-navigation { padding-inline: 16px; }
