@@ -1211,3 +1211,24 @@ body:has(#bulk-bar:not([hidden])) > #toast-root #toast { bottom: calc(var(--bulk
   .bulk-dialog #bulk-back { margin-left: -8px; }
 }
 @media print { .bulk-bar { display: none !important; } }
+/* Library header: the search slides up and docks between the header's own controls. */
+.main-content:has(#library-view:not([hidden])) > .topbar { position: sticky; top: 0; z-index: 15; background: var(--bg); }
+.topbar { container: topbar / inline-size; }
+.library-toolbar { container: library-toolbar / inline-size; position: sticky; top: 8px; z-index: 16; pointer-events: none; }
+.library-toolbar .search-box { pointer-events: auto; transition: margin 180ms var(--ease-ui); }
+#topbar-add { display: none; }
+.search-docked .topbar { padding-top: 1px; border-bottom: 1px solid var(--line); box-shadow: var(--shadow-card); }
+.search-docked #topbar-add { display: inline-flex; }
+.search-docked .topbar .workspace-badge { display: none; }
+.search-docked .topbar-location { max-width: 224px; }
+.search-docked .library-toolbar .search-box { margin-inline: max(240px, (100% - 600px) / 2); box-shadow: none; }
+@container topbar (max-width: 959px) { .search-docked .breadcrumb { visibility: hidden; } }
+@container library-toolbar (max-width: 895px) { .search-docked .library-toolbar .search-box { margin-inline: 52px 140px; } }
+/* Margins on the targets, since scroll padding would also push the docked search itself. */
+#library-view :is(a, button, input, summary, [tabindex]):not(#search) { scroll-margin-top: 76px; }
+@media (max-width: 900px) { .library-toolbar { top: 5px; } }
+@media (max-width: 600px) {
+  #topbar-add { width: 44px; min-height: 44px; }
+  .search-docked .topbar .theme-toggle { display: none; }
+  .search-docked .library-toolbar .search-box { margin-inline: 48px; }
+}

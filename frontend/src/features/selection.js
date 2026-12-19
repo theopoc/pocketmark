@@ -102,6 +102,11 @@ function create({ grid, bulk, links, onChange }, browser = globalThis) {
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
+      // Cards scrolled behind the sticky header are out of reach.
+      ceiling:
+        browser.document
+          .querySelector("#main-content > .topbar")
+          ?.getBoundingClientRect().bottom ?? 0,
       additive: event.ctrlKey || event.metaKey || event.shiftKey,
       cards: [...grid.querySelectorAll(".bookmark-card")].map((card) => ({
         card,
@@ -134,7 +139,7 @@ function create({ grid, bulk, links, onChange }, browser = globalThis) {
     }
     event.preventDefault();
     const left = Math.min(current.x, event.clientX),
-      top = Math.min(current.y, event.clientY),
+      top = Math.max(current.ceiling, Math.min(current.y, event.clientY)),
       right = Math.max(current.x, event.clientX),
       bottom = Math.max(current.y, event.clientY);
     Object.assign(current.box.style, {

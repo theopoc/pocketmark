@@ -974,6 +974,39 @@ export function createApplication() {
     { passive: true },
   );
 
+  const topbar = document.querySelector("#main-content > .topbar");
+  const libraryToolbar = document.querySelector(".library-toolbar");
+  const libraryPanel = $("library-view");
+  function syncSearchDock() {
+    const docked =
+      !libraryPanel.hidden &&
+      libraryToolbar.getBoundingClientRect().top <
+        topbar.getBoundingClientRect().bottom;
+    const shell = $("app-view");
+    if (shell.classList.contains("search-docked") !== docked) {
+      shell.classList.toggle("search-docked", docked);
+      // Docking narrows the breadcrumb; keep its current level in view.
+      $("breadcrumb").scrollLeft = $("breadcrumb").scrollWidth;
+    }
+    // Releasing the space any earlier would make the page jump.
+    if (window.scrollY <= 0) libraryPanel.style.minHeight = "";
+    return docked;
+  }
+  // A shorter result list would otherwise undock the search while typing.
+  function holdSearchDock() {
+    if (!syncSearchDock()) return;
+    const filters = document.querySelector(".quick-filters");
+    const top =
+      filters.getBoundingClientRect().bottom +
+      parseFloat(getComputedStyle(filters).marginBottom) -
+      parseFloat(getComputedStyle(libraryToolbar).top);
+    const offset = top - libraryPanel.getBoundingClientRect().top;
+    libraryPanel.style.minHeight = `calc(100dvh + ${Math.ceil(offset)}px)`;
+    window.scrollBy({ top, behavior: "instant" });
+  }
+  lifecycle.listen(window, "scroll", syncSearchDock, { passive: true });
+  lifecycle.listen(window, "resize", syncSearchDock);
+
   function libraryBreadcrumbs() {
     const crumbs = [
       {
@@ -1059,6 +1092,7 @@ export function createApplication() {
 
   function updateHeading() {
     const title = currentTitle();
+    syncSearchDock();
     $("page-title").textContent = title;
     renderBreadcrumb();
     $("tags-library-context").hidden = !state.query;
@@ -2204,6 +2238,23 @@ export function createApplication() {
       lifecycle.listen(button, "click", () => button.closest("dialog").close()),
     );
   lifecycle.listen($("add-bookmark"), "click", () => openEditor());
+  lifecycle.listen($("topbar-add"), "click", () => openEditor());
+  // The docked search sits in the header but follows the page top in the DOM:
+  // plain Tab from the header would jump there and lose the reading position.
+  for (const [from, to, backwards] of [
+    ["topbar-add", "search", false],
+    ["search", "topbar-add", true],
+  ])
+    lifecycle.listen($(from), "keydown", (event) => {
+      if (
+        event.key !== "Tab" ||
+        event.shiftKey !== backwards ||
+        !$("app-view").classList.contains("search-docked")
+      )
+        return;
+      event.preventDefault();
+      $(to).focus({ preventScroll: true });
+    });
   lifecycle.listen($("empty-add"), "click", () => openEditor());
   lifecycle.listen($("empty-import"), "click", openImport);
   function resetLibraryFilters() {
@@ -2228,6 +2279,8 @@ export function createApplication() {
       state.page = 1;
       commitRoute(searchSession);
       searchSession = true;
+      holdSearchDock();
+      rememberScroll();
       refresh();
     }, 250);
   });
