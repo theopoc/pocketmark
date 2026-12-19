@@ -21,6 +21,10 @@ export const iconPaths = {
   sort: ["M3 5h10M3 10h7M3 15h4", "M17 4v16m-4-4 4 4 4-4"],
   grid: ["M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
   list: ["M9 5h12M9 12h12M9 19h12M3 5h.01M3 12h.01M3 19h.01"],
+  "list-check": [
+    "M11 6h10M11 12h10M11 18h10",
+    "m3 6 1.5 1.5L8 4M3 17l1.5 1.5L8 15",
+  ],
   folder: ["M3 7V4h6l2 3h10v13H3V7Z"],
   "folder-input": ["M3 8V4h6l2 3h10v13H3v-2", "M1 13h14", "m11 9 4 4-4 4"],
   tag: ["M3 3h8l10 10-8 8L3 11V3Z", "M7 7h.01"],
