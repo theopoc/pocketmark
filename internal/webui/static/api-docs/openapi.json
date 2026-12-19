@@ -6499,6 +6499,11 @@
             "minimum": 0,
             "description": "Includes pending and processing captures."
           },
+          "captureWait": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Seconds until a capture can next progress; 0 if one is running or due."
+          },
           "failed": {
             "type": "integer",
             "minimum": 0
@@ -6508,6 +6513,7 @@
           "links",
           "collections",
           "pending",
+          "captureWait",
           "failed"
         ]
       },

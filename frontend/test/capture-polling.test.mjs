@@ -52,6 +52,17 @@ test("polls every interval while captures are pending", () => {
   assert.equal(env.timers.size, 1);
 });
 
+test("waits for the next delayed retry instead of polling an unchanged library", () => {
+  const env = setup();
+  env.polling.update({ pending: 3, captureWait: 1800 });
+  assert.equal([...env.timers.values()][0].delay, 1800000);
+  // A capture that runs or is due, or a server without the hint, polls as usual.
+  env.polling.update({ pending: 3, captureWait: 0 });
+  assert.equal([...env.timers.values()][0].delay, CAPTURE_POLL_INTERVAL);
+  env.polling.update({ pending: 3, captureWait: 2 });
+  assert.equal([...env.timers.values()][0].delay, CAPTURE_POLL_INTERVAL);
+});
+
 test("stops polling once every capture is terminal", () => {
   const env = setup();
   env.polling.update({ pending: 1 });

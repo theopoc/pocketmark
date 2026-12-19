@@ -143,6 +143,47 @@ func TestTransientCaptureFailuresRetryWithBackoff(t *testing.T) {
 	}
 }
 
+// The library polls on Stats.CaptureWait: it must not report progress as
+// imminent while every unfinished capture waits on a delayed retry.
+func TestStatsCaptureWaitFollowsNextDueCapture(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	wait := func() Stats {
+		t.Helper()
+		stats, err := s.Stats(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stats
+	}
+	if got := wait(); got.Pending != 0 || got.CaptureWait != 0 {
+		t.Fatalf("empty library: %+v", got)
+	}
+	createLink(t, s, Link{URL: "https://flaky.example/"})
+	if got := wait(); got.Pending != 1 || got.CaptureWait != 0 {
+		t.Fatalf("queued capture: %+v", got)
+	}
+	l, err := s.Next(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := wait(); got.Pending != 1 || got.CaptureWait != 0 {
+		t.Fatalf("running capture: %+v", got)
+	}
+	if err = s.Finish(ctx, l, capture.Result{}, &capture.HTTPStatusError{StatusCode: 503}); err != nil {
+		t.Fatal(err)
+	}
+	delay := int(captureRetryDelays[0].Seconds())
+	if got := wait(); got.Pending != 1 || got.CaptureWait < delay-30 || got.CaptureWait > delay {
+		t.Fatalf("delayed retry: %+v, want about %ds", got, delay)
+	}
+	// Another capture that can run now makes progress imminent again.
+	createLink(t, s, Link{URL: "https://other.example/"})
+	if got := wait(); got.Pending != 2 || got.CaptureWait != 0 {
+		t.Fatalf("delayed and due captures: %+v", got)
+	}
+}
+
 func TestPermanentCaptureFailureIsNotRetried(t *testing.T) {
 	ctx := context.Background()
 	s := testStore(t)
