@@ -21,14 +21,14 @@ async function setup({ existing = false, data = new Map(), failModes = [], failU
       setTitle: async ({ tabId, title }) => titles.set(tabId, title),
       setBadgeBackgroundColor: async () => {},
     },
-    runtime: { id: "test", getURL: (s) => "chrome-extension://test/" + s, onConnect: event(), onStartup: event(), onInstalled: event(), onMessage: { addListener(fn) { listener = fn; } } },
+    runtime: { id: "test", getPlatformInfo: async () => ({}), getURL: (s) => "chrome-extension://test/" + s, onConnect: event(), onStartup: event(), onInstalled: event(), onMessage: { addListener(fn) { listener = fn; } } },
     windows: { WINDOW_ID_NONE: -1, onFocusChanged: event() },
     tabs: { onActivated: event(), onUpdated: event(), get: async (id) => ({ ...tabs.get(id) }),
       query: async ({ active, windowId }) => [...tabs.values()].filter((tab) => tab.active === active && (!windowId || tab.windowId === windowId)) },
     debugger: { attach: async () => { debugging.push("attach"); if (attachFails) throw Error("Debugger unavailable"); }, detach: async () => { debugging.push("detach"); } },
   };
   const jobStore = { read: async (key) => structuredClone(data.get(key)), write: async (values, remove = []) => { for (const key of remove) data.delete(key); for (const [key, value] of Object.entries(values)) data.set(key, structuredClone(value)); } };
-  const context = vm.createContext({ chrome, jobStore, Blob, URL, TextEncoder, AbortSignal, crypto: { randomUUID }, console, setTimeout, clearTimeout,
+  const context = vm.createContext({ chrome, jobStore, Blob, URL, TextEncoder, AbortSignal, crypto: { randomUUID }, console, setTimeout, clearTimeout, setInterval, clearInterval,
     importScripts(...names) { for (const name of names) if (name !== "job-store.js" && name !== "capture.js") vm.runInContext(read(name), context); },
     captureFormat: async (mode) => { captures.push(mode); if (holdCapture) await holdCapture; if (failModes.includes(mode)) throw Error("Capture failed"); return new Blob([mode], { type: mode === "pdf" ? "application/pdf" : "image/png" }); },
     fetch: async (url, options) => {
@@ -37,7 +37,7 @@ async function setup({ existing = false, data = new Map(), failModes = [], failU
       if (pathname.endsWith("/api/session")) body = { authenticated: options.headers.Authorization !== "Bearer bad-key" };
       else if (pathname.endsWith("/api/collections")) body = options.method === "POST" ? { id: 7, ...JSON.parse(options.body) } : [{ id: 7, name: "Reading", parentId: null }];
       else if (pathname.endsWith("/api/tags")) body = [{ name: "read", count: 1 }];
-      else if (url.includes("/api/links?")) body = { links };
+      else if (url.includes("/api/links?")) body = { links, total: links.length };
       else if (pathname.endsWith("/api/links")) { body = { id: sequence++, ...JSON.parse(options.body) }; links.push(body); }
       else if (/\/assets$/.test(pathname)) {
         if (options.method === "POST") {
@@ -50,7 +50,7 @@ async function setup({ existing = false, data = new Map(), failModes = [], failU
         if (options.method === "PUT") links[index] = { ...links[index], ...JSON.parse(options.body) };
         body = links[index];
       } else throw Error(`Unexpected request ${url}`);
-      return { ok, status: ok ? 200 : 503, text: async () => JSON.stringify(body) };
+      return { ok, status: ok ? 200 : 500, text: async () => JSON.stringify(body) };
     },
   });
   vm.runInContext(read("background.js"), context);
@@ -243,4 +243,171 @@ test("toolbar clears a saved check when the connection changes, permission is re
   env.badges.set(3, "✓");
   await chrome.tabs.onActivated.emit({ tabId: 3 });
   assert.equal(env.badges.get(3), "");
+});
+
+const articlePage = { status: 200, password: false, text: 5000 };
+// pages maps a bookmark URL to what its tab shows, or to a function of the tab.
+async function recaptureSetup(pages, options = {}) {
+  const env = await setup(options), { chrome } = env, opened = [], removed = [], uploads = [];
+  let nextTab = 100, windowOpen = true;
+  env.context.setTimeout = (fn, ms) => setTimeout(fn, ms >= 5000 ? ms : 0);
+  for (const url of Object.keys(pages)) env.links.push({ id: env.links.length + 50, url, title: `Title ${url}`, status: "failed" });
+  chrome.windows.create = async ({ focused }) => { assert.equal(focused, false); return { id: 9, tabs: [{ id: 99 }] }; };
+  chrome.windows.get = async () => { if (!windowOpen) throw Error("No window"); return { id: 9 }; };
+  chrome.tabs.create = async ({ windowId, url }) => {
+    const tab = { id: nextTab++, windowId, url, status: "complete" };
+    env.tabs.set(tab.id, tab); opened.push(url); return { ...tab };
+  };
+  chrome.tabs.get = async (id) => { if (!env.tabs.has(id)) throw Error("No tab"); return { ...env.tabs.get(id) }; };
+  chrome.tabs.remove = async (id) => { env.tabs.delete(id); removed.push(id); };
+  chrome.scripting = { executeScript: async ({ target }) => {
+    const tab = env.tabs.get(target.tabId), page = typeof pages[tab.url] === "function" ? pages[tab.url](tab) : pages[tab.url];
+    if (!page) throw Error("Frame with ID 0 is showing error page");
+    return [{ result: { url: tab.url, ...page } }];
+  } };
+  const fetch = env.context.fetch;
+  env.context.fetch = async (url, request) => {
+    const response = await fetch(url, request), id = Number(/links\/(\d+)\/assets/.exec(url)?.[1]);
+    if (request.method === "POST" && response.ok && id) {
+      uploads.push(id);
+      env.links.find((link) => link.id === id).status = options.unreadable ? "failed" : "ready";
+    }
+    return response;
+  };
+  async function finished() {
+    for (let i = 0; i < 2000; i++) { const state = await env.send("recapture-state"); if (state?.status !== "running") return state; await new Promise((resolve) => setTimeout(resolve, 1)); }
+    throw Error("recapture did not finish");
+  }
+  return { ...env, opened, removed, uploads, finished, closeWindow() { windowOpen = false; env.tabs.clear(); } };
+}
+
+test("recapture saves each failed bookmark in its own tab and leaves other bookmarks alone", async () => {
+  const env = await recaptureSetup({ "https://one.example/a": articlePage, "https://two.example/b": articlePage });
+  env.links.push({ id: 90, url: "https://ready.example/", status: "ready" });
+  assert.equal(await env.send("recapture-count"), 2);
+  assert.equal((await env.send("recapture-start")).total, 2);
+  await assert.rejects(env.send("recapture-start"), /already running/);
+  const state = await env.finished();
+  assert.equal(state.status, "done"); assert.equal(state.saved, 2); assert.equal(state.problems.length, 0);
+  assert.deepEqual(env.uploads, [50, 51]); assert.deepEqual(env.captures, ["html", "html"]);
+  assert.deepEqual(env.opened, ["https://one.example/a", "https://two.example/b"]);
+  assert.deepEqual(env.removed, [100, 101, 99]);
+  assert.ok(env.calls.every((call) => call.options.method !== "PUT"), "metadata is never rewritten");
+  assert.equal(await env.send("recapture-count"), 0);
+  await assert.rejects(env.send("recapture-start"), /No failed captures/);
+});
+
+test("recapture never marks an error, redirect, sign-in or empty page as captured", async () => {
+  const env = await recaptureSetup({
+    "https://gone.example/a": { ...articlePage, status: 404 },
+    "https://blocked.example/a": { ...articlePage, status: 403 },
+    "https://moved.example/a": { ...articlePage, url: "https://parking.example/a" },
+    "https://home.example/a": { ...articlePage, url: "https://home.example/" },
+    "https://login.example/a": { ...articlePage, password: true, text: 900 },
+    "https://empty.example/a": { ...articlePage, text: 12 },
+    "https://dead.example/a": null,
+    "https://www.fine.example/a": { ...articlePage, url: "https://fine.example/a" },
+  });
+  await env.send("recapture-start");
+  const state = await env.finished();
+  assert.equal(state.status, "done"); assert.equal(state.done, 8); assert.deepEqual(env.uploads, [57]);
+  assert.deepEqual(Array.from(state.problems, ({ reason }) => reason), [
+    "The website answered with HTTP 404.", "The website answered with HTTP 403.", "The website redirected to parking.example.",
+    "The website redirected to its home page.", "The website asks you to sign in.", "The page shows almost no text.", "The page could not be opened.",
+  ]);
+});
+
+test("recapture waits for an anti-bot check that reloads into the article", async () => {
+  let checks = 0;
+  const env = await recaptureSetup({ "https://guarded.example/a": () => ++checks < 8 ? { ...articlePage, status: 403 } : articlePage });
+  await env.send("recapture-start");
+  assert.equal((await env.finished()).saved, 1);
+});
+
+test("the owner can open a refused page and capture it for its bookmark", async () => {
+  const env = await recaptureSetup({ "https://moved.example/a": { ...articlePage, url: "https://new.example/a" } });
+  await env.send("recapture-start"); await env.finished();
+  const { problems: [problem] } = await env.send("recapture-open", { id: 50 });
+  env.tabs.get(problem.tabId).url = "https://new.example/a";
+  const state = await env.send("recapture-page", { id: 50, tabId: problem.tabId });
+  assert.deepEqual(env.uploads, [50]); assert.equal(state.problems.length, 0);
+  await assert.rejects(env.send("recapture-page", { id: 50, tabId: problem.tabId }), /no longer needs/);
+});
+
+test("recapture reports an uploaded copy whose text the server could not index", async () => {
+  const env = await recaptureSetup({ "https://one.example/a": articlePage }, { unreadable: true });
+  await env.send("recapture-start");
+  const state = await env.finished();
+  assert.equal(state.saved, 0); assert.match(state.problems[0].reason, /could not read its text/);
+  await assert.rejects(env.send("recapture-start"), /already has a saved copy/);
+  assert.equal(env.uploads.length, 1, "another run must not attach a duplicate");
+});
+
+test("stopping, closing the window or losing the server ends a recapture without blaming bookmarks", async () => {
+  for (const [interrupt, message] of [
+    [(env) => env.send("recapture-stop"), /^$/],
+    [(env) => env.closeWindow(), /window was closed/],
+  ]) {
+    let env, interrupted;
+    env = await recaptureSetup({ "https://one.example/a": () => { interrupted ??= interrupt(env); return articlePage; }, "https://two.example/b": articlePage });
+    await env.send("recapture-start");
+    const state = await env.finished();
+    assert.equal(state.status, "stopped"); assert.match(state.message, message);
+    assert.equal(state.problems.length, 0); assert.equal(env.uploads.length, 0); assert.equal(env.opened.length, 1);
+  }
+  const env = await recaptureSetup({ "https://one.example/a": articlePage }), { fetch } = env.context;
+  env.context.fetch = (url, options) => /links\/50$/.test(url) ? Promise.reject(Error("offline")) : fetch(url, options);
+  await env.send("recapture-start");
+  const state = await env.finished();
+  assert.equal(state.status, "stopped"); assert.equal(state.message, "offline"); assert.equal(env.opened.length, 0);
+});
+
+test("a recapture skips bookmarks fixed meanwhile and never runs against another server", async () => {
+  const env = await recaptureSetup({ "https://one.example/a": () => { env.links[1].status = "ready"; return articlePage; }, "https://two.example/b": articlePage });
+  await env.send("recapture-start");
+  assert.equal((await env.finished()).done, 2); assert.equal(env.opened.length, 1);
+  env.settings.server = "https://other.example";
+  assert.equal(await env.send("recapture-state"), null);
+});
+
+test("recapture needs website access and a restarted worker reports the interruption", async () => {
+  const data = new Map([["recapture", { server: "https://library.example", status: "running", total: 4, done: 1, saved: 1, problems: [], tabs: [99, 100] }]]);
+  const env = await recaptureSetup({ "https://one.example/a": articlePage }, { data });
+  const state = await env.send("recapture-state");
+  assert.equal(state.status, "stopped"); assert.match(state.message, /interrupted/); assert.equal(env.opened.length, 0);
+  assert.deepEqual(env.removed, [99, 100], "tabs left by the stopped worker are closed");
+  env.chrome.permissions.contains = async ({ origins }) => origins[0].startsWith(env.settings.server);
+  await assert.rejects(env.send("recapture-start"), /Allow access/); assert.equal(env.opened.length, 0);
+});
+
+test("a busy server delays saves and recaptures instead of failing them", async () => {
+  const env = await recaptureSetup({ "https://one.example/a": articlePage }), { fetch } = env.context, refused = new Set();
+  env.context.fetch = (url, options) => {
+    const step = `${options.method} ${new URL(url).pathname}`;
+    if (!/links\/\d+(\/assets)?$/.test(url.split("?")[0]) || options.method === "PUT" || refused.has(step)) return fetch(url, options);
+    refused.add(step);
+    return Promise.resolve({ ok: false, status: options.method === "POST" ? 409 : 503, text: async () => '{"error":"busy"}' });
+  };
+  await env.send("recapture-start");
+  assert.equal((await env.finished()).saved, 1); assert.equal(refused.size, 2);
+  refused.clear();
+  env.links.push({ id: 60, ...fields });
+  env.chrome.scripting.executeScript = async () => [{ result: true }];
+  env.context.fetch = (url, options) => {
+    if (options.method !== "POST" || refused.size) return fetch(url, options);
+    refused.add(url);
+    return Promise.resolve({ ok: false, status: 409, text: async () => '{"error":"busy"}' });
+  };
+  await env.send("save", { tabId: 3, fields, modes: ["pdf"] });
+  for (let i = 0; i < 200 && (await env.send("state")).status === "running"; i++) await new Promise((resolve) => setTimeout(resolve, 1));
+  assert.equal((await env.send("state")).status, "done"); assert.equal(refused.size, 1);
+});
+
+test("a new browser session forgets tab ids that could now name unrelated tabs", async () => {
+  const data = new Map([["recapture", { server: "https://library.example", status: "running", total: 2, done: 1, saved: 0, tabs: [3], problems: [{ id: 50, url: fields.url, reason: "x", tabId: 3 }] }]]);
+  const env = await recaptureSetup({}, { data });
+  await env.chrome.runtime.onStartup.emit();
+  const state = await env.send("recapture-state");
+  assert.equal(state.status, "stopped"); assert.equal(state.problems[0].tabId, undefined);
+  assert.equal(env.removed.length, 0); assert.ok(env.tabs.has(3));
 });

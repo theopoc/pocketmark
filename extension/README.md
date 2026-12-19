@@ -52,6 +52,30 @@ Chrome's `debugger` permission is required at installation (Chrome does not allo
 it as an optional permission). The extension attaches only to the tab you chose,
 for capture/upload work, then detaches. Chrome may show its debugging indicator.
 No persistent content script or automatic capture scans your browsing activity.
+Pages open by themselves only during a [recapture](#recapture-failed-bookmarks) you start.
+
+## Recapture failed bookmarks
+
+When your server could not capture some bookmarks, the popup shows **Failed
+captures** with their number. **Recapture in Chrome** opens those pages one at a
+time in a separate window, saves a Rendered HTML copy of each, then closes the
+tab. The bookmark becomes **Captured** and its text searchable. A missing
+title or description is filled from the page; your own title, collection, tags
+and notes are unchanged. Keep the window visible, because
+Chrome can pause pages it hides.
+
+Chrome asks for access to websites the first time. You can withdraw it later in
+the extension's site access settings. The pages load with your signed-in
+sessions, so copies can contain private content. You can close the popup and
+keep saving other pages. **Stop**, or closing the window, ends the run; starting
+again only takes the bookmarks that still have a failed capture.
+
+A page is not saved when it answers with an HTTP error, redirects to another
+website or the home page, asks you to sign in, or shows almost no text. It is
+listed with the reason. Choose **Open**, get the article on screen (sign in or
+pass the check), then reopen the popup on that tab and choose **Capture this
+page**. These checks cannot recognize every wrong page, for example an error
+page sent as a normal one.
 
 ## Progress, failures and manual retry
 
@@ -85,15 +109,19 @@ later metadata edits in Pocketmark.
 
 - At most four pending local files, each at most 20 MiB (80 MiB total).
   Browser storage quota/eviction can still make a file unavailable.
-- One task and one upload at a time; the server's existing 32-attachment limit
-  applies. Delete unwanted attachments in Pocketmark when that limit is reached.
+- One save task at a time, plus at most one recapture. The server accepts one
+  upload at a time; one it refuses as busy is sent again for a few seconds. The
+  server's existing 32-attachment limit applies. Delete unwanted attachments in
+  Pocketmark when that limit is reached.
 - Full-page PNG is scaled to at most 16 megapixels and 16,384 pixels per axis,
   accounting for device pixel density. Visible screenshots remain viewport-only.
 - HTML excludes scripts, frames, form controls and interactive content. External
   styles/images that cannot be read or embedded remain omitted. For an already
   displayed CDN image, capture can retry its HTTPS URL anonymously when the
   publisher permits CORS. These reads omit credentials and referrers and use
-  a shared six-second and 4 MiB budget. Lazy content not
+  a shared six-second and 4 MiB budget, with at most 1.5 MB per image. The server
+  indexes text only when every image and stylesheet stays under 2 MB, so larger
+  images are saved as WebP and larger stylesheets omitted. Lazy content not
   loaded in the tab is not synthesized. This is not a perfect site clone.
 - Browser-internal pages, the Chrome Web Store, other extension pages and pages
   that disallow capture are unsupported. Existing DevTools/debugger sessions may
