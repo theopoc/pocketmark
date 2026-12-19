@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.2.0](https://github.com/theopoc/pocketmark/compare/v4.1.0...v4.2.0) (2026-12-19)
+
+
+### Features
+
+* **extension:** recapture failed bookmarks from the browser ([#284](https://github.com/theopoc/pocketmark/issues/284)) ([a7b6c8f](https://github.com/theopoc/pocketmark/commit/a7b6c8f41e2fa39f9dc4e6d1072b4e0196c3e169))
+* **library:** match the selection bar to the active theme ([#290](https://github.com/theopoc/pocketmark/issues/290)) ([3de6352](https://github.com/theopoc/pocketmark/commit/3de6352626b6529945e004876a659453de34ad64))
+* **settings:** move the back-to-library link next to the brand ([#287](https://github.com/theopoc/pocketmark/issues/287)) ([218a1f2](https://github.com/theopoc/pocketmark/commit/218a1f2eebcd4097d8bf3f17e9bf87f4b1cfdbee))
+
+
+### Bug Fixes
+
+* **api-docs:** stack schema properties and responses on phones ([#289](https://github.com/theopoc/pocketmark/issues/289)) ([c21259b](https://github.com/theopoc/pocketmark/commit/c21259b5f02650bcb492b1e2474144261051f816))
+* **ci:** drop duplicate no-cache-filters key in image build step ([#291](https://github.com/theopoc/pocketmark/issues/291)) ([3d48070](https://github.com/theopoc/pocketmark/commit/3d480701f8eb1ccee25f7372a779c7cfccac6398))
+* **dev:** skip port blocks held by other programs when allocating a slot ([#288](https://github.com/theopoc/pocketmark/issues/288)) ([2545d4e](https://github.com/theopoc/pocketmark/commit/2545d4eb444d835ed5897ce265ca5a1213ba73b7))
+* **library:** stop polling while captures wait on a delayed retry ([#285](https://github.com/theopoc/pocketmark/issues/285)) ([376f746](https://github.com/theopoc/pocketmark/commit/376f746f540b0add32b6d743eee0eacbb4785ca7))
+
 ## [4.1.0](https://github.com/theopoc/pocketmark/compare/v4.0.0...v4.1.0) (2026-12-12)
 
 
