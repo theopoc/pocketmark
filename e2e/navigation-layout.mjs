@@ -45,6 +45,31 @@ export async function navigationLayoutJourney(library) {
     await page.clock.fastForward(600);
     assert.equal(await sidebar.isVisible(), false, 'staying outside closes the panel');
 
+    // Playwright cannot move the pointer out of the window.
+    const crossWindowEdge = (type, clientX, clientY = 400) => page.evaluate(([type, clientX, clientY]) =>
+      document.documentElement.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse', clientX, clientY })), [type, clientX, clientY]);
+    await crossWindowEdge('pointerleave', 1285);
+    await crossWindowEdge('pointerleave', 4, -3);
+    await page.clock.fastForward(600);
+    assert.equal(await sidebar.isVisible(), false, 'leaving through another side keeps the panel closed');
+    await page.locator('#add-bookmark').click();
+    await crossWindowEdge('pointerleave', -3);
+    await page.clock.fastForward(600);
+    assert.equal(await sidebar.isVisible(), false, 'the panel stays closed behind a dialog');
+    await page.keyboard.press('Escape');
+    await page.locator('dialog[open]').waitFor({ state: 'detached' });
+    await crossWindowEdge('pointerleave', -3);
+    await page.clock.fastForward(600);
+    assert.equal(await sidebar.isVisible(), true, 'overshooting onto the window frame opens the panel and keeps it open');
+    await crossWindowEdge('pointerenter', 600);
+    await page.clock.fastForward(600);
+    assert.equal(await sidebar.isVisible(), false, 'coming back over the library closes the panel');
+    await crossWindowEdge('pointerleave', -3);
+    await page.clock.fastForward(600);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.clock.fastForward(600);
+    assert.equal(await sidebar.isVisible(), false, 'switching to another window closes the panel');
+
     await page.locator('#main-content').focus();
     await page.mouse.move(2, 400);
     await page.clock.fastForward(250);
