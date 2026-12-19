@@ -50,6 +50,14 @@ export function AppView() {
               <span data-icon="lock" aria-hidden="true"></span>
               {"Personal library"}
             </span>
+            <Button
+              id="topbar-add"
+              className="button primary icon-only"
+              aria-label="Add bookmark"
+              title="Add bookmark"
+            >
+              <span data-icon="plus" aria-hidden="true"></span>
+            </Button>
           </div>
         </header>
         {"\n      "}

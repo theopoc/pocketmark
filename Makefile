@@ -33,6 +33,7 @@ check: frontend fmt-check
 	node --check internal/webui/static/sw.js
 	node --check internal/webui/static/api-docs/docs.js
 	node --check e2e/selection.mjs
+	node --check e2e/search-dock.mjs
 	node --check e2e/selectors.mjs
 	node --check e2e/extension-selectors.mjs
 	node --check e2e/navigation.mjs

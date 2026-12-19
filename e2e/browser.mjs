@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { selectionJourney } from './selection.mjs';
+import { searchDockJourney } from './search-dock.mjs';
 import { reactJourney } from './react.mjs';
 import { readerBodyJourney } from './reader-body.mjs';
 import { readerImageCapture } from './reader-images.mjs';
@@ -195,6 +196,7 @@ try {
   await navigationJourney(page);
   await dialogDismissalJourney(page);
   await selectionJourney(page);
+  await searchDockJourney(page);
   await reactJourney(page, base);
   await readerImageCapture(browser);
   await readerBodyJourney(page, base);
