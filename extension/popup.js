@@ -240,7 +240,7 @@ function renderRecapture(state) {
 }
 // Buttons replace each other as a run starts and ends. Keep keyboard focus here.
 function focusRecapture() {
-  ["recapture-page", "recapture-start", "recapture-stop"].map($).find((button) => !button.hidden)?.focus();
+  ["recapture-stop", "recapture-page", "recapture-start"].map($).find((button) => !button.hidden)?.focus();
 }
 function renderProblems(problems) {
   const focused = document.activeElement?.parentElement?.parentElement === $("recapture-items") ? document.activeElement.value : null;
@@ -255,6 +255,7 @@ function renderProblems(problems) {
     item.append(name, open, reason); $("recapture-items").append(item);
     if (focused === String(problem.id)) open.focus();
   }
+  if (focused && !problems.some((problem) => String(problem.id) === focused)) focusRecapture();
 }
 async function refreshRecapture() {
   if (connected) renderRecapture(await send("recapture-state"));
