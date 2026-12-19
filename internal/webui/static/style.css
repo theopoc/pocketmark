@@ -25,9 +25,6 @@
   --toast-bad-bg: #fee4e2;
   --toast-bad-line: #b42318;
   --toast-bad-on: #fff;
-  --bar: #12161f;
-  --bar-ink: #f2f4f8;
-  --bar-danger: #ffb4ae;
   --tag-active-ink: #0a6d60;
   --danger: #b42318;
   --danger-solid: #b42318;
@@ -679,9 +676,6 @@ body:has(dialog[open]) { overflow: hidden; }
   --toast-bad-bg: #3a1513;
   --toast-bad-line: #f97066;
   --toast-bad-on: #2a0a08;
-  --bar: #e8ecf2;
-  --bar-ink: #12161f;
-  --bar-danger: #a01f14;
   --tag-active-ink: #7fe8d9;
   --danger: #ffa39a;
   --success: #7fe8d9;
@@ -1158,13 +1152,12 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 
 /* Selection actions float independently of the library's result controls. */
-.bulk-bar { position: fixed; z-index: 30; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 32px); padding: 8px 8px 8px 18px; border-radius: 20px; background: var(--bar); color: var(--bar-ink); box-shadow: 0 14px 40px #00000059; }
+.bulk-bar { position: fixed; z-index: 30; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 32px); padding: 7px 7px 7px 17px; border: 1px solid var(--control-line); border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: 0 14px 40px #00000059; }
 .bulk-selection { display: flex; flex-direction: column; gap: 2px; padding: 0 8px; min-width: 0; }
 #selected-count { color: inherit; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bulk-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; border-left: 1px solid color-mix(in srgb, var(--bar-ink) 20%, transparent); padding-left: 8px; }
+.bulk-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; border-left: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); padding-left: 8px; }
 .bulk-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 10px; border: 0; border-radius: 6px; color: inherit; background: transparent; font-size: 13px; font-weight: 550; white-space: nowrap; }
-.bulk-button:hover { background: color-mix(in srgb, var(--bar-ink) 14%, transparent); }
-.bulk-button:focus-visible { outline-color: var(--bar-ink); }
+.bulk-button:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .bulk-button .icon { width: 18px; height: 18px; }
 /* With a mouse the actions are icon-only: the label stays in the accessible name and appears as a tooltip. Touch keeps visible labels. */
 @media (hover: hover) and (pointer: fine) {
@@ -1172,8 +1165,8 @@ body:has(dialog[open]) { overflow: hidden; }
   .bulk-button .bulk-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; font-size: 13px; }
   .bulk-button:is(:hover, :focus-visible) .bulk-label { width: auto; height: auto; overflow: visible; clip: auto; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); box-shadow: 0 8px 24px #10182833; font-weight: 500; pointer-events: none; z-index: 1; }
 }
-.bulk-delete { color: var(--bar-danger); }
-.bulk-clear { min-width: 44px; border-left: 1px solid color-mix(in srgb, var(--bar-ink) 20%, transparent); border-radius: 0 12px 12px 0; }
+.bulk-delete { color: var(--danger); }
+.bulk-clear { min-width: 44px; border-left: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); border-radius: 0 12px 12px 0; }
 .bulk-mobile-open { display: none; }
 body:has(#bulk-bar:not([hidden])) .main-content { padding-bottom: calc(var(--bulk-bar-height, 100px) + 40px); }
 html:has(#bulk-bar:not([hidden])) { scroll-padding-bottom: calc(var(--bulk-bar-height, 100px) + 40px); }
@@ -1206,7 +1199,7 @@ body:has(#bulk-bar:not([hidden])) > #toast-root #toast { bottom: calc(var(--bulk
 }
 @media (max-width: 600px) {
   .selection-hint { display: none; }
-  .bulk-bar { max-width: calc(100% - 24px); padding: 8px; }
+  .bulk-bar { max-width: calc(100% - 24px); padding: 7px; }
   .bulk-selection { flex: 1; }
   .bulk-buttons { display: none; }
   .bulk-mobile-open { display: inline-flex; }
