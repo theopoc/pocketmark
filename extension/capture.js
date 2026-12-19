@@ -54,6 +54,9 @@ async function advancedCapture(mode, tab) {
 async function snapshotPage() {
   const clone = document.documentElement.cloneNode(true);
   const limit = 12 * 1024 * 1024;
+  // The server indexes HTML with tokens of at most 2 MiB. One larger image or
+  // stylesheet would leave the whole article unsearchable.
+  const tokenLimit = 2_000_000;
   let embedded = 0, omitted = 0;
   // Keep external CSS line breaks and hidden gutters available to the passive
   // reader. Mark layout only; the styled original keeps its own text and spans.
@@ -77,7 +80,7 @@ async function snapshotPage() {
   }
   const styles = [];
   for (const sheet of document.styleSheets) {
-    try { const css = [...sheet.cssRules].map((rule) => rule.cssText).join("\n"); if (embedded + css.length < limit) { styles.push(css); embedded += css.length; } else omitted++; }
+    try { const css = [...sheet.cssRules].map((rule) => rule.cssText).join("\n"); if (css.length <= tokenLimit && embedded + css.length < limit) { styles.push(css); embedded += css.length; } else omitted++; }
     catch { omitted++; }
   }
   const originals = [...document.images], images = [...clone.querySelectorAll("img")];
@@ -96,7 +99,7 @@ async function snapshotPage() {
   async function readRaster(rawURL) {
     const url = new URL(rawURL);
     if ((url.protocol !== "https:" && !(url.protocol === "http:" && url.origin === location.origin)) || url.username || url.password || attempts >= 8) return "";
-    const byteLimit = Math.min(2 * 1024 * 1024, bytesLeft, Math.floor((limit - embedded - 64) * 3 / 4));
+    const byteLimit = Math.min(1_500_000, bytesLeft, Math.floor((limit - embedded - 64) * 3 / 4));
     if (!deadline) deadline = Date.now() + 6000;
     const remaining = deadline - Date.now();
     if (byteLimit <= 0 || remaining <= 0) return "";
@@ -143,6 +146,7 @@ async function snapshotPage() {
       try {
         canvas.getContext("2d").drawImage(source, 0, 0);
         data = canvas.toDataURL("image/png");
+        if (data.length > tokenLimit) data = canvas.toDataURL("image/webp", 0.9);
       } catch (error) {
         if (error.name !== "SecurityError") throw error;
         canvas.width = canvas.height = 0;
@@ -150,7 +154,7 @@ async function snapshotPage() {
       } finally {
         canvas.width = canvas.height = 0;
       }
-      if (data && embedded + data.length <= limit) { target.setAttribute("src", data); embedded += data.length; } else { target.removeAttribute("src"); omitted++; }
+      if (data && data.length <= tokenLimit && embedded + data.length <= limit) { target.setAttribute("src", data); embedded += data.length; } else { target.removeAttribute("src"); omitted++; }
     } catch { target.removeAttribute("src"); omitted++; }
   }
   // A labelled CSS figure has no <img> to clone. Retain its single raster
@@ -161,7 +165,7 @@ async function snapshotPage() {
       let data;
       if (/^data:image\/(png|jpeg|webp|gif|avif)[;,]/i.test(url)) data = url;
       else if (performance.getEntriesByName(url, "resource").length) data = await readRaster(url);
-      if (data && embedded + data.length <= limit) {
+      if (data && data.length <= tokenLimit && embedded + data.length <= limit) {
         copy.setAttribute("data-src", data);
         embedded += data.length;
       }
@@ -172,11 +176,12 @@ async function snapshotPage() {
     for (const attr of [...node.attributes]) if (/^on/i.test(attr.name) || ["srcdoc", "nonce", "integrity", "formaction", "action", "contenteditable"].includes(attr.name)) node.removeAttribute(attr.name);
     if (node.tagName === "A") { try { const url = new URL(node.getAttribute("href"), location.href); if (["http:", "https:"].includes(url.protocol)) { node.setAttribute("href", url.href); node.setAttribute("rel", "noopener noreferrer"); } else node.removeAttribute("href"); } catch { node.removeAttribute("href"); } }
   }
+  for (const node of clone.querySelectorAll("style")) if (node.textContent.length > tokenLimit) node.remove();
   const head = clone.querySelector("head");
   const policy = document.createElement("meta"); policy.httpEquiv = "Content-Security-Policy"; policy.content = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'"; head.prepend(policy);
   // The DOM was decoded by the source browser. The saved Blob uses UTF-8.
   const charset = document.createElement("meta"); charset.setAttribute("charset", "utf-8"); head.prepend(charset);
-  const style = document.createElement("style"); style.textContent = styles.join("\n"); head.append(style);
+  for (const css of styles) { const style = document.createElement("style"); style.textContent = css; head.append(style); }
   const html = "<!doctype html>\n" + clone.outerHTML;
   if (html.length > 19 * 1024 * 1024) throw new Error("Rendered page is too large to save.");
   return { html, omitted };

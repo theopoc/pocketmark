@@ -44,6 +44,27 @@ export async function readerImageCapture(browser) {
     assert.equal(images[1], null);
     assert.equal(legend, images[0]);
     assert.deepEqual(charsets, ['utf-8']);
+    // The server stops indexing at the first HTML token above 2 MiB.
+    const oversized = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas'); canvas.width = 1600; canvas.height = 1200;
+      const context = canvas.getContext('2d'), pixels = context.createImageData(1600, 1200);
+      for (let i = 0; i < pixels.data.length; i++) pixels.data[i] = i % 4 === 3 ? 255 : Math.random() * 60 + i / 50000;
+      context.putImageData(pixels, 0, 0);
+      const photo = new Image(); photo.id = 'large'; photo.src = canvas.toDataURL('image/png');
+      await photo.decode(); document.querySelector('main').append(photo);
+      const style = document.createElement('style'); style.textContent = `.large::after { content: "${'x'.repeat(2_100_000)}" } `;
+      document.head.append(style);
+      const small = document.createElement('style'); small.textContent = '.kept { color: red }'; document.head.append(small);
+      const {html} = await snapshotPage();
+      const template = document.createElement('template'); template.innerHTML = html;
+      return {source:photo.src.length, saved:template.content.querySelector('#large').getAttribute('src'),
+        styles:[...template.content.querySelectorAll('style')].map(node => node.textContent)};
+    });
+    assert.ok(oversized.source > 2_000_000);
+    assert.match(oversized.saved, /^data:image\/webp;base64,/);
+    assert.ok(oversized.saved.length <= 2_000_000);
+    assert.ok(oversized.styles.every(css => css.length <= 2_000_000), 'largest style ' + Math.max(...oversized.styles.map(css => css.length)));
+    assert.ok(oversized.styles.some(css => css.includes('.kept')));
   } finally {
     await context.close();
   }
