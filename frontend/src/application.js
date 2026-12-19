@@ -402,8 +402,8 @@ export function createApplication() {
   );
   const sidebarRail = document.createElement("div");
   sidebarRail.className = "sidebar-rail";
-  const hoverOpenDelay = 160;
-  const hoverCloseDelay = 320;
+  const hoverOpenDelay = 100;
+  const hoverCloseDelay = 200;
   let hoverTimer;
   let sidebarFixed = false;
   try {
@@ -466,7 +466,7 @@ export function createApplication() {
     lifecycle.cancelTimeout(hoverTimer);
     sidebarRail.classList.remove("hover-open", "revealed");
   }
-  lifecycle.listen(sidebarRail, "pointerenter", (event) => {
+  function revealSidebar(event) {
     if (sidebarFixed || event.pointerType === "touch") return;
     lifecycle.cancelTimeout(hoverTimer);
     // Catch a retreating panel immediately when the pointer returns to it.
@@ -477,8 +477,8 @@ export function createApplication() {
         () => sidebarRail.classList.add("hover-open"),
         hoverOpenDelay,
       );
-  });
-  lifecycle.listen(sidebarRail, "pointerleave", (event) => {
+  }
+  function retreatSidebar(event) {
     if (event.pointerType === "touch") return;
     lifecycle.cancelTimeout(hoverTimer);
     if (sidebarRail.classList.contains("hover-open"))
@@ -486,7 +486,30 @@ export function createApplication() {
         () => sidebarRail.classList.remove("hover-open"),
         hoverCloseDelay,
       );
+  }
+  // The window frame lies just left of the page, so a pointer that overshoots
+  // onto it is still resting at the edge.
+  const leftThroughEdge = (event) =>
+    !event.relatedTarget &&
+    event.clientX <= sidebarRail.offsetWidth &&
+    event.clientY > 0 &&
+    event.clientY < window.innerHeight;
+  lifecycle.listen(sidebarRail, "pointerenter", revealSidebar);
+  lifecycle.listen(sidebarRail, "pointerleave", (event) => {
+    if (!leftThroughEdge(event)) retreatSidebar(event);
   });
+  lifecycle.listen(document.documentElement, "pointerleave", (event) => {
+    if (
+      leftThroughEdge(event) &&
+      sidebarRail.getClientRects().length &&
+      !document.querySelector("dialog[open]")
+    )
+      revealSidebar(event);
+  });
+  // Runs before the rail's own pointerenter, which cancels this retreat.
+  lifecycle.listen(document.documentElement, "pointerenter", retreatSidebar);
+  // Clicking in another window closes a panel the pointer never came back to.
+  lifecycle.listen(window, "blur", retreatSidebar);
   lifecycle.listen(sidebar, "focusout", (event) => {
     if (!sidebar.contains(event.relatedTarget)) resetSidebarReveal();
   });
