@@ -29,12 +29,13 @@ against the RAM goal.
   tool sessions, downloaded clients or binaries.
 - Generated evidence (reports, audits, benchmarks, screenshots, traces) goes outside the repo or in
   ignored `reports/` / `artifacts/`, never `docs/`. Check staged paths before committing.
-- Do not commit `docs/adr/` files; keep ADRs local and untracked via `.git/info/exclude`.
+- Do not commit `docs/adr/` files; keep ADRs local and untracked via the shared
+  `info/exclude` (`git rev-parse --git-path info/exclude` prints its path; in a worktree `.git` is a file).
 
 ## Development workflow
 
 Develop and test locally, against a Docker image built from your working tree. Needs Go (see
-`go.mod`), a C compiler, Make, Node.js 24, Python 3 and Docker. Setup problems:
+`go.mod`), a C compiler, Make, Node.js (see `.nvmrc`), Python 3 and Docker. Setup problems:
 [docs/CI.md](docs/CI.md#local-preflight-and-failure-records).
 
 1. Create a dedicated branch in its own git worktree (one worktree per task; never share one).

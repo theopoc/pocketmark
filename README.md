@@ -85,7 +85,7 @@ make up
 
 ### Native development
 
-Requires Go (see `go.mod`), a C compiler and Make. Node.js 24 with npm is required to compile the React/shadcn frontend; Python 3 is required for checks and tests. Production runs the Go binary and PostgreSQL 18. Native backups require the PostgreSQL client tools. See the [frontend guide](docs/FRONTEND.md) for development and dependency updates.
+Requires Go (see `go.mod`), a C compiler and Make. Node.js (see `.nvmrc`) with npm is required to compile the React/shadcn frontend; Python 3 is required for checks and tests. Production runs the Go binary and PostgreSQL 18. Native backups require the PostgreSQL client tools. See the [frontend guide](docs/FRONTEND.md) for development and dependency updates.
 
 Build and run locally:
 
