@@ -70,6 +70,8 @@ jobs:
               - 'internal/webui/icons.sha256'
               - 'scripts/sync_ui_assets.py'
               - 'scripts/test_package_extension.py'
+              - 'scripts/dev_env.sh'
+              - 'scripts/test_dev_env.py'
             image:
               - *shared
               - 'Dockerfile'

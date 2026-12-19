@@ -13,7 +13,9 @@
 #   scripts/dev_env.sh compose … run `docker compose` for this worktree's stack
 #   scripts/dev_env.sh release   free this worktree's slot (used by dev_clean.sh, make down)
 #
-# Tunables (environment): POCKETMARK_DEV_PORT_BASE (8000), POCKETMARK_DEV_SLOTS (8).
+# Tunables (environment): POCKETMARK_DEV_PORT_BASE (8000), POCKETMARK_DEV_SLOTS (8,
+# the most worktrees holding a slot at once). A worktree takes the lowest slot
+# whose ports are all free, so slot numbers can exceed SLOTS.
 # Slot N owns BASE+10N .. BASE+10N+9; the app is published on the first port,
 # Garage's S3 API on the second, the other eight are reserved for this worktree
 # (debugger, Vite, extra services).
@@ -72,7 +74,10 @@ allocate_slot() {
   slot=$(slot_of_root)
   if [ -z "$slot" ]; then
     used=$(cut -f1 "$registry" 2>/dev/null || true)
-    for ((s = 0; s < SLOTS; s++)); do
+    [ "$(grep -c . <<<"$used" || true)" -lt "$SLOTS" ] ||
+      die "no free slot (all $SLOTS slots taken); free one with scripts/dev_clean.sh"
+    # A block another program listens in (macOS launchd holds 8021) is skipped, not counted.
+    for ((s = 0; BASE + (s + 1) * SPAN <= 65536; s++)); do
       if grep -qx "$s" <<<"$used"; then continue; fi
       base=$((BASE + s * SPAN))
       busy=0
@@ -85,7 +90,7 @@ allocate_slot() {
         break
       fi
     done
-    [ -n "$slot" ] || die "no free slot (all $SLOTS slots taken or in use); free one with scripts/dev_clean.sh"
+    [ -n "$slot" ] || die "no free 10-port block from $BASE up"
   fi
   printf '%s' "$slot"
 }

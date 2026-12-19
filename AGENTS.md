@@ -70,8 +70,8 @@ Develop and test locally, against a Docker image built from your working tree. N
 
 ### Parallel worktrees
 
-Each worktree gets its own 10-port block (8000-8079, in `.env.worktree`, git-ignored), Compose
-project and image tag, so stacks run in parallel.
+Each worktree gets its own 10-port block (lowest free one from 8000 up, at most 8 worktrees; in
+`.env.worktree`, git-ignored), Compose project and image tag, so stacks run in parallel.
 
 - Use only `make up` / `make down`; never a bare `docker compose`, `docker run --name`, or another
   worktree's project.
