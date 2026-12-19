@@ -1,6 +1,6 @@
 "use strict";
 importScripts("name-limit.js", "common.js", "job-store.js", "capture.js", "save-toast.js");
-const { formats, origin, request, json, validate, validateURL } = Pocketmark;
+const { formats, websites, origin, request, json, validate, validateURL } = Pocketmark;
 const blobKeys = Object.keys(formats);
 let busy = false;
 const initialized = chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -122,6 +122,21 @@ async function saveBookmark(job, conn) {
   }
 }
 
+// The server refuses work while its one archive slot, rate limit or database is
+// used up. Nothing was saved then, so sending the same request again is safe.
+async function retryBusy(work) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await work(); }
+    catch (error) {
+      if (attempt === 5 || ![409, 429, 503].includes(error.status)) throw error;
+      await pause(3000);
+    }
+  }
+}
+
+const uploadCapture = (conn, id, name, blob) => retryBusy(() =>
+  request(conn, `/api/links/${id}/assets?name=${encodeURIComponent(name)}`, { method: "POST", headers: { "Content-Type": blob.type }, body: blob }));
+
 async function sourceTab(job) {
   const tab = await chrome.tabs.get(job.tabId);
   if (tab.url !== job.fields.url) throw new Error("Open the original page and retry the missing captures.");
@@ -181,7 +196,7 @@ async function run(job) {
         // upload whose response was lost without creating another attachment.
         const assets = await request(conn, `/api/links/${job.linkId}/assets`);
         const existing = assets.find((asset) => asset.name === item.name && asset.size === blob.size);
-        if (!existing) await request(conn, `/api/links/${job.linkId}/assets?name=${encodeURIComponent(item.name)}`, { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+        if (!existing) await uploadCapture(conn, job.linkId, item.name, blob);
         item.status = "saved";
         await jobStore.write({ job }, [item.mode]);
       } catch (error) {
@@ -203,8 +218,208 @@ async function run(job) {
   }
 }
 
+// Recapture of bookmarks the server could not fetch. Pages open one at a time in
+// a separate window, with this browser's sessions. It never touches the save
+// task above, so the owner can keep saving pages meanwhile.
+let recapture, recapturing = false;
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const storeRecapture = () => jobStore.write({ recapture });
+
+async function recaptureState() {
+  recapture ??= await jobStore.read("recapture");
+  if (recapture?.status === "running" && !recapturing) {
+    recapture.status = "stopped";
+    recapture.message = "Chrome interrupted the recapture.";
+    for (const id of recapture.tabs.splice(0)) await chrome.tabs.remove(id).catch(() => {});
+    await storeRecapture();
+  }
+  const { server } = await chrome.storage.local.get(["server"]);
+  return recapture?.server === server ? recapture : null;
+}
+
+// Tab ids start over with each browser session and could name unrelated tabs.
+chrome.runtime.onStartup.addListener(async () => {
+  recapture ??= await jobStore.read("recapture");
+  if (!recapture || recapturing) return;
+  recapture.tabs = [];
+  for (const problem of recapture.problems) delete problem.tabId;
+  await storeRecapture();
+});
+
+async function failedBookmarks(conn) {
+  const failed = [];
+  for (let page = 1; ; page++) {
+    const { links, total } = await retryBusy(() => request(conn, `/api/links?status=failed&sort=oldest&pageSize=200&page=${page}`));
+    // A server without the status filter returns the whole library.
+    failed.push(...links.filter((link) => link.status === "failed"));
+    if (!links.length || page * 200 >= total) return failed;
+  }
+}
+
+// Serialized into the page, so it only uses the page's own globals.
+function inspectPage() {
+  return {
+    url: location.href,
+    status: performance.getEntriesByType("navigation")[0]?.responseStatus || 0,
+    password: [...document.querySelectorAll('input[type="password"]')].some((input) => input.getClientRects().length),
+    text: document.body?.innerText.trim().length || 0,
+  };
+}
+
+// Saving marks a bookmark as captured, so refuse pages that are probably not
+// the article. The owner can still open one and capture it deliberately.
+function pageProblem(page, url) {
+  if (!page) return "The page could not be opened.";
+  const from = new URL(url), to = new URL(page.url), host = (value) => value.hostname.replace(/^www\./, "");
+  if (page.status >= 400) return `The website answered with HTTP ${page.status}.`;
+  if (host(from) !== host(to)) return `The website redirected to ${to.hostname}.`;
+  if (from.pathname !== "/" && to.pathname === "/") return "The website redirected to its home page.";
+  if (page.password && page.text < 2000) return "The website asks you to sign in.";
+  if (page.text < 200) return "The page shows almost no text.";
+  return "";
+}
+
+// A page dialog such as alert() would otherwise block an injection forever.
+async function within(ms, work) {
+  let timer;
+  try {
+    return await Promise.race([work, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("The page stopped responding.")), ms); })]);
+  } finally { clearTimeout(timer); }
+}
+
+async function waitForArticle(tabId, url) {
+  let problem = "", clean = 0, refused = 0;
+  for (let second = 0; second < 30; second++) {
+    await pause(1000);
+    if (recapture.status !== "running") throw new Error("Recapture stopped.");
+    const tab = await chrome.tabs.get(tabId).catch(() => { throw new Error("The tab closed before the page appeared. The link may download a file."); });
+    const page = await within(5000, chrome.scripting.executeScript({ target: { tabId }, func: inspectPage, injectImmediately: true }))
+      .then(([frame]) => frame?.result, () => null);
+    problem = pageProblem(page, url);
+    if (tab.status !== "complete") { clean = refused = 0; continue; }
+    // Scripts get three seconds to render. Anti-bot checks often reload into the
+    // article by themselves, so only missing pages are refused quickly.
+    if (!problem) { refused = 0; if (++clean === 3) return; continue; }
+    clean = 0;
+    if (++refused >= (!page || page.status === 404 || page.status === 410 ? 3 : 12)) break;
+  }
+  if (problem) throw new Error(problem);
+}
+
+async function uploadRecapture(conn, id, tab) {
+  // Chrome stops a worker after 30 seconds without an extension API call, and
+  // an upload makes none.
+  const alive = setInterval(() => { void chrome.runtime.getPlatformInfo(); }, 20000);
+  try {
+    const blob = await within(60000, captureFormat("html", tab));
+    await uploadCapture(conn, id, `html-${crypto.randomUUID()}.html`, blob);
+    const link = await retryBusy(() => request(conn, `/api/links/${id}`));
+    if (link.status !== "ready") throw Object.assign(new Error("The copy was saved, but Pocketmark could not read its text."), { unreadable: true });
+  } finally { clearInterval(alive); }
+}
+
+async function runRecapture(links) {
+  let blank;
+  try {
+    const opened = await chrome.windows.create({ url: "about:blank", focused: false });
+    blank = opened.tabs[0].id;
+    recapture.tabs = [blank];
+    for (const link of links) {
+      if (recapture.status !== "running") break;
+      const conn = await connection(recapture.server);
+      recapture.title = link.title || link.url;
+      await storeRecapture();
+      // Also stops the run when the server or key no longer works, rather than
+      // opening every remaining page for nothing.
+      const current = await retryBusy(() => request(conn, `/api/links/${link.id}`)).catch((error) => { if (error.status === 404) return null; throw error; });
+      if (current?.status === "failed" && current.url === link.url) {
+        let tab;
+        try {
+          validateURL(link.url);
+          // A fresh tab per bookmark: a link that downloads a file or never
+          // answers cannot be mistaken for the previous article.
+          tab = await chrome.tabs.create({ windowId: opened.id, url: link.url });
+          recapture.tabs = [blank, tab.id];
+          await storeRecapture();
+          await waitForArticle(tab.id, link.url);
+          await uploadRecapture(conn, link.id, await chrome.tabs.get(tab.id));
+          recapture.saved++;
+        } catch (error) {
+          if (recapture.status !== "running") break;
+          await chrome.windows.get(opened.id).catch(() => { throw new Error("The recapture window was closed."); });
+          recapture.problems.push({ id: link.id, url: link.url, title: link.title, reason: error.message, unreadable: error.unreadable });
+        } finally {
+          if (tab) await chrome.tabs.remove(tab.id).catch(() => {});
+        }
+      }
+      recapture.done++;
+      await storeRecapture();
+    }
+    if (recapture.status === "running") recapture.status = "done";
+  } catch (error) {
+    recapture.status = "stopped";
+    recapture.message = error.message;
+  } finally {
+    // Only close what this run opened; the owner may have added tabs.
+    if (blank) await chrome.tabs.remove(blank).catch(() => {});
+    recapture.tabs = [];
+    recapturing = false;
+    await storeRecapture();
+  }
+}
+
+async function dispatchRecapture(message) {
+  if (message.type === "recapture-state") return recaptureState();
+  if (message.type === "recapture-count") {
+    const failed = await failedBookmarks(await connection()), state = await recaptureState();
+    if (state && !recapturing) {
+      state.problems = state.problems.filter(({ id }) => failed.some((link) => link.id === id));
+      await storeRecapture();
+    }
+    return failed.length;
+  }
+  if (message.type === "recapture-start") {
+    if (recapturing) throw new Error(recapture?.status === "running" ? "A recapture is already running." : "The last recapture is still stopping. Try again in a moment.");
+    recapturing = true;
+    try {
+      const conn = await connection();
+      if (!await chrome.permissions.contains(websites)) throw new Error("Allow access to websites to recapture them.");
+      const failed = await failedBookmarks(conn);
+      // Their copies are already attached; another run would only add duplicates.
+      const problems = ((await recaptureState())?.problems || []).filter((problem) => problem.unreadable && failed.some(({ id }) => id === problem.id));
+      const links = failed.filter(({ id }) => !problems.some((problem) => problem.id === id));
+      if (!links.length) throw new Error(problems.length ? "Every remaining page already has a saved copy." : "No failed captures are left.");
+      recapture = { server: conn.server, status: "running", total: links.length, done: 0, saved: 0, title: "", message: "", problems, tabs: [] };
+      await storeRecapture();
+      void runRecapture(links).catch(console.error);
+      return recapture;
+    } catch (error) { recapturing = false; throw error; }
+  }
+  const state = await recaptureState();
+  if (message.type === "recapture-stop") {
+    if (state?.status === "running") { state.status = "stopped"; await storeRecapture(); }
+    return state;
+  }
+  const problem = state?.problems.find(({ id }) => id === message.id);
+  if (!problem) throw new Error("This bookmark no longer needs a capture.");
+  if (message.type === "recapture-open") {
+    problem.tabId = (await chrome.tabs.create({ url: problem.url })).id;
+    await storeRecapture();
+    return state;
+  }
+  if (message.type !== "recapture-page") throw new Error("Unknown extension command.");
+  const tab = await chrome.tabs.get(message.tabId);
+  validateURL(tab.url);
+  await uploadRecapture(await connection(state.server), problem.id, tab);
+  state.problems = state.problems.filter((value) => value !== problem);
+  state.saved++;
+  await storeRecapture();
+  return state;
+}
+
 async function dispatch(message) {
   await initialized;
+  if (String(message.type).startsWith("recapture-")) return dispatchRecapture(message);
   if (message.type === "theme") return updateToastTheme(message.theme);
   if (message.type === "state") return state();
   if (message.type === "tags") return request(await connection(), `/api/tags/browse?q=${encodeURIComponent(String(message.query || "").slice(0, 512))}`);

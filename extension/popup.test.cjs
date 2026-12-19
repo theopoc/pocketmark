@@ -1,6 +1,6 @@
 "use strict";
 const { test } = require("node:test"), assert = require("node:assert/strict"), vm = require("node:vm"), fs = require("node:fs"), path = require("node:path");
-async function setup({ stored, permissionCloses = false, granted = true, hostGranted = true, authenticated = true, existing = false, job = null, collectionResult, tagsFail = false, tagsResult, saveError, loadError, toastAllowed = true } = {}) {
+async function setup({ stored, permissionCloses = false, granted = true, hostGranted = true, authenticated = true, existing = false, job = null, collectionResult, tagsFail = false, tagsResult, saveError, loadError, toastAllowed = true, recapture = null, failed = 0 } = {}) {
   const elements = new Map(), calls = [], writes = [], permissions = [], data = stored || { server: "https://library.example", token: "key" };
   let closeCount = 0;
   const longTimers = new Map(), windowListeners = new Map(), popupToasts = [], pageToasts = [];
@@ -29,6 +29,9 @@ async function setup({ stored, permissionCloses = false, granted = true, hostGra
       runtime: { sendMessage: async (message) => {
         calls.push(message);
         let value = message.type === "state" ? job : null;
+        if (message.type === "recapture-count") value = failed;
+        if (message.type === "recapture-start") recapture = { status: "running", total: failed, done: 0, saved: 0, title: "First", message: "", problems: [] };
+        if (message.type.startsWith("recapture-") && message.type !== "recapture-count") value = recapture;
         if (message.type === "connect") {
           if (!authenticated) return { ok: false, error: "Invalid API key" };
           Object.assign(data, message.connection, { pendingConnection: null }); value = { connected: true };
@@ -337,4 +340,40 @@ test("partial and unconfirmed saves show attention instead of success, then retr
 test("a completed task from another server cannot confirm the current library save", async () => {
   const env = await setup({ job: { id: "old", server: "https://old.example", fields: { url: "https://example.org" }, items: [], status: "done", linkId: 17 } });
   assert.notEqual(env.element("status").className, "notice success");
+});
+
+test("failed captures offer a recapture that asks for website access first", async () => {
+  const none = await setup(); assert.equal(none.element("recapture").hidden, true);
+  const denied = await setup({ failed: 3, granted: false });
+  assert.equal(denied.element("recapture").hidden, false); assert.equal(denied.element("recapture-count").textContent, "3");
+  await denied.element("recapture-start").listeners.click();
+  assert.equal(denied.calls.some((call) => call.type === "recapture-start"), false); assert.match(denied.element("status").textContent, /not granted/);
+  const env = await setup({ failed: 3 });
+  await env.element("recapture-start").listeners.click();
+  assert.deepEqual(Array.from(env.permissions[0].origins), ["http://*/*", "https://*/*"]);
+  assert.equal(env.element("recapture-count").textContent, "0/3");
+  assert.equal(env.element("recapture-start").hidden, true); assert.equal(env.element("recapture-stop").hidden, false);
+});
+test("a page that needs attention can be captured from its own tab only", async () => {
+  const problem = { id: 50, url: "https://moved.example/a", title: "Moved", reason: "Redirected" };
+  const recapture = { status: "done", total: 2, done: 2, saved: 1, message: "", problems: [problem] };
+  const other = await setup({ failed: 1, recapture });
+  assert.equal(other.element("recapture-page").hidden, true); assert.match(other.element("recapture-message").textContent, /1 saved, 1 needs attention/);
+  assert.equal(other.element("recapture-items").children.length, 1);
+  const env = await setup({ failed: 1, recapture: { ...recapture, problems: [{ ...problem, tabId: 3 }] } });
+  assert.equal(env.element("recapture-page").hidden, false); assert.match(env.element("recapture-message").textContent, /“Moved”/);
+  await env.element("recapture-page").listeners.click();
+  const call = env.calls.find((value) => value.type === "recapture-page");
+  assert.equal(call.id, 50); assert.equal(call.tabId, 3);
+});
+
+test("a tab that moved to another failed page captures it for that page's bookmark", async () => {
+  const problems = [
+    { id: 50, url: "https://first.example/a", title: "First", reason: "HTTP 403", tabId: 3 },
+    { id: 51, url: "https://example.org", title: "Second", reason: "HTTP 403" },
+  ];
+  const env = await setup({ failed: 2, recapture: { status: "done", total: 2, done: 2, saved: 0, message: "", problems } });
+  assert.match(env.element("recapture-message").textContent, /“Second”/);
+  await env.element("recapture-page").listeners.click();
+  assert.equal(env.calls.find((call) => call.type === "recapture-page").id, 51);
 });

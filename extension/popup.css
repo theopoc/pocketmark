@@ -126,22 +126,26 @@ summary { cursor: pointer; font-size: 11px; color: var(--muted); }
 .task > summary::-webkit-details-marker { display: none; }
 .task > summary > svg:first-child { color: var(--success); }
 .task[data-state="paused"] > summary > svg:first-child { color: var(--danger); }
+.task[data-state="idle"] > summary > svg:first-child { color: var(--muted); }
 .task[data-state="running"] > summary > svg:first-child { color: var(--pending); }
-#task-heading { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
-#task-count { flex: none; font-size: 11px; color: var(--muted); }
+:is(#task-heading, #recapture-heading) { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+:is(#task-count, #recapture-count) { flex: none; font-size: 11px; color: var(--muted); }
 .disclosure { inline-size: 13px; block-size: 13px; transition: transform 160ms ease-out; }
 .task[open] .disclosure { transform: rotate(90deg); }
 .task-body { padding-top: 8px; }
 #task-title { font-size: 13px; font-weight: 550; overflow-wrap: anywhere; margin-bottom: 5px; }
-#task-message { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+:is(#task-message, #recapture-message) { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 #task-message.error { color: var(--danger); }
-#task-items { list-style: none; margin: 12px 0 0; padding: 0; }
-#task-items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding-block: 8px; border-top: 1px solid var(--line); font-size: 12px; }
+:is(#task-items, #recapture-items) { list-style: none; margin: 12px 0 0; padding: 0; }
+:is(#task-items, #recapture-items) li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding-block: 8px; border-top: 1px solid var(--line); font-size: 12px; }
 #task-items .item-state { color: var(--muted); }
 #task-items .item-saved { color: var(--success); }
 #task-items :is(.item-pending, .item-capturing, .item-ready, .item-uploading) { color: var(--pending); }
 #task-items .item-failed { color: var(--danger); }
-#task-items .item-error { color: var(--danger); grid-column: 1 / -1; font-size: 11px; overflow-wrap: anywhere; }
+:is(#task-items, #recapture-items) .item-error { color: var(--danger); grid-column: 1 / -1; font-size: 11px; overflow-wrap: anywhere; }
+#recapture .actions { margin-top: 10px; }
+#recapture-items li > span:first-child { align-self: center; overflow-wrap: anywhere; }
+#recapture-items:empty { display: none; }
 .settings h2 { margin-top: 4px; }
 .intro { color: var(--muted); margin-top: 6px; margin-bottom: 22px; }
 .privacy-note { padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }

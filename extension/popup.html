@@ -26,6 +26,15 @@
       <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path id="task-icon" d="m5 12 4 4L19 6"/></svg><span id="task-heading">Latest save</span><span id="task-count"></span><svg class="disclosure" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
       <div class="task-body"><p id="task-title"></p><p id="task-message" role="status" aria-live="polite"></p><ul id="task-items"></ul></div>
     </details>
+    <details id="recapture" class="task" hidden>
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-2l2 2M4 17l2 2a7 7 0 0 0 12-2"/></svg><span id="recapture-heading">Failed captures</span><span id="recapture-count"></span><svg class="disclosure" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
+      <div class="task-body">
+        <p id="recapture-message" role="status" aria-live="polite"></p>
+        <div class="actions"><button id="recapture-page" type="button">Capture this page</button><button id="recapture-start" type="button" class="secondary">Recapture in Chrome</button><button id="recapture-stop" type="button" class="secondary">Stop</button></div>
+        <p id="recapture-hint" class="hint">Pages open one at a time in a separate window, with your signed-in sessions. Copies can include private content. Chrome may ask for access to websites; if this popup closes, reopen it and start again.</p>
+        <ul id="recapture-items" aria-label="Pages that need attention"></ul>
+      </div>
+    </details>
     <form id="save-form" hidden>
       <fieldset id="editor" disabled>
         <div class="field"><label for="title">Title</label><input id="title" maxlength="1024"></div>
