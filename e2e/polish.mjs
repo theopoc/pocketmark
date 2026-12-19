@@ -135,6 +135,7 @@ async function expandedDocumentation(page, theme, engine) {
       await collapsed.locator('xpath=ancestor::button[1]').click();
     }
     await expectThemeColor(operation.locator('.model-title').first(), 'color', '--ink');
+    if (width < 600) assert.ok(await operation.locator('table.model tr.property-row').evaluateAll(rows => rows.length > 0 && rows.every(row => row.children[1].getBoundingClientRect().top >= row.children[0].getBoundingClientRect().bottom)), 'schema property details stack beneath their names on phones');
     await audit(page, `${theme}-api-schema-${width}`, engine);
     await shot(page, `${theme}-api-schema-${width}`, engine);
     await page.getByRole('button', { name: 'Authorize', exact: true }).first().click();

@@ -152,6 +152,17 @@
   .api-docs .swagger-ui .dialog-ux .modal-ux { width: calc(100% - 24px); }
   .api-docs .swagger-ui .btn, .api-docs .swagger-ui .opblock-tag { min-height: 44px; }
   .api-docs .swagger-ui .operation-permalink { width: 44px; min-height: 44px; }
+  /* Response and schema property cells stack so descriptions keep the full width;
+     the column headings and the empty "No links" cell go with the columns. */
+  .api-docs .swagger-ui table.responses-table > thead,
+  .api-docs .swagger-ui .response-col_links:has(> i:only-child) { display: none; }
+  .api-docs .swagger-ui table.responses-table, .api-docs .swagger-ui table.responses-table > tbody,
+  .api-docs .swagger-ui table.responses-table > tbody > tr, .api-docs .swagger-ui table.responses-table > tbody > tr > td,
+  .api-docs .swagger-ui table.model, .api-docs .swagger-ui table.model tbody,
+  .api-docs .swagger-ui table.model tbody tr, .api-docs .swagger-ui table.model tbody tr td { display: block; width: auto; max-width: none; }
+  .api-docs .swagger-ui table.model tbody tr td { padding-left: 1em; overflow-wrap: anywhere; }
+  .api-docs .swagger-ui table.model tbody tr td + td { padding: 0 0 8px 2em; }
+  .api-docs .swagger-ui .response-col_status { padding-bottom: 0; }
 }
 @media (forced-colors: active) {
   .api-docs .swagger-ui :is(.opblock-control-arrow, .authorization__btn, .expand-operation, .close-modal, .opblock-tag, .btn.authorize) svg path { fill: ButtonText; }
