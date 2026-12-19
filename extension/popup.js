@@ -1,6 +1,6 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const { formats, origin, validate } = Pocketmark;
+const { formats, websites, origin, validate } = Pocketmark;
 // Chrome sizes action popups from their contents. Viewport-relative caps during
 // that first measurement otherwise collapse the popup to Chrome's minimum size.
 // Establish its preferred size first, then clamp to actual native resize events.
@@ -13,6 +13,7 @@ if (chrome.extension?.getViews({ type: "popup" }).includes(window)) {
 }
 const collectionNameLimit = PocketmarkNameLimit.create($("collection-name"), $("collection-name-hint"));
 let activeTab, connected = false, connecting = false, loaded = false, ready = false, settingsOpen = false, task = null, tags = [], collections = [], poll, tagTimer, tagQuery = 0, taskSignature, collectionSession = 0;
+let recapture = null, failedCaptures = 0, recaptureSignature, recaptureListed;
 let watchedJobId, closeTimer = null, stateRequest = 0, appliedState = 0;
 function status(message, error = false, success = false) {
   const changed = $("status").textContent !== message;
@@ -38,6 +39,7 @@ function controls() {
   $("background-note").hidden = settingsOpen || !running;
   $("footer").hidden = !(editing || settingsOpen || running || paused);
   $("task").hidden = settingsOpen || !task || (task.status === "done" && (closeTimer !== null || task.fields.url !== activeTab?.url));
+  $("recapture").hidden = settingsOpen || !connected || !(failedCaptures || recapture?.status === "running" || recapture?.problems.length);
   $("unsupported").hidden = settingsOpen || !ready || !connected || loaded || running || paused;
   $("connection-toggle").hidden = !connected;
   $("connection-toggle").textContent = settingsOpen ? "Back to bookmark" : "Connection";
@@ -202,6 +204,94 @@ async function refresh() {
   appliedState = sequence;
   renderTask(job);
 }
+function renderRecapture(state) {
+  const signature = JSON.stringify([state, failedCaptures]);
+  if (signature === recaptureSignature) return;
+  recaptureSignature = signature;
+  const finished = recapture?.status === "running" && state && state.status !== "running", started = !recapture && state;
+  // Read before Stop is hidden, which drops its focus.
+  const stopFocused = document.activeElement === $("recapture-stop");
+  recapture = state;
+  const running = state?.status === "running", problems = state?.problems || [];
+  // The exact address wins: a tab opened for one page may have moved to another.
+  const here = problems.find((problem) => problem.url === activeTab?.url) || problems.find((problem) => problem.tabId && problem.tabId === activeTab?.id);
+  if (here || (running && started)) $("recapture").open = true;
+  $("recapture").setAttribute("data-state", running ? "running" : "idle");
+  $("recapture-heading").textContent = running ? "Recapturing failed captures" : "Failed captures";
+  $("recapture-count").textContent = running ? `${state.done}/${state.total}` : String(failedCaptures || problems.length);
+  $("recapture-count").setAttribute("aria-label", running ? `${state.done} of ${state.total} recaptured` : `${$("recapture-count").textContent} failed captures`);
+  const result = state && !running ? `${state.saved} saved, ${problems.length} need${problems.length === 1 ? "s" : ""} attention.` : "";
+  $("recapture-message").textContent = here ? `When the article is visible here, capture it for “${here.title || here.url}”.`
+    : running ? `Capturing ${state.title}` : result ? [state.status === "stopped" ? "Stopped." : "", state.message, result].filter(Boolean).join(" ")
+      : "Your server could not capture these bookmarks. Try again from this browser.";
+  $("recapture-page").hidden = !here;
+  $("recapture-page").value = here?.id || "";
+  $("recapture-start").hidden = running;
+  $("recapture-hint").hidden = running || Boolean(here);
+  $("recapture-stop").hidden = !running;
+  const listed = JSON.stringify(problems);
+  if (listed !== recaptureListed) renderProblems(problems);
+  recaptureListed = listed;
+  controls();
+  if (finished) {
+    if (stopFocused) focusRecapture();
+    void countFailed();
+  }
+}
+// Buttons replace each other as a run starts and ends. Keep keyboard focus here.
+function focusRecapture() {
+  ["recapture-page", "recapture-start", "recapture-stop"].map($).find((button) => !button.hidden)?.focus();
+}
+function renderProblems(problems) {
+  const focused = document.activeElement?.parentElement?.parentElement === $("recapture-items") ? document.activeElement.value : null;
+  $("recapture-items").replaceChildren();
+  for (const problem of problems) {
+    const item = document.createElement("li"), name = document.createElement("span"), open = document.createElement("button"), reason = document.createElement("span");
+    name.textContent = problem.title || problem.url;
+    open.type = "button"; open.className = "text-button"; open.textContent = "Open"; open.value = problem.id;
+    open.setAttribute("aria-label", `Open ${name.textContent}`);
+    open.addEventListener("click", () => { void recaptureAction("recapture-open", { id: problem.id }); });
+    reason.className = "item-error"; reason.textContent = problem.reason;
+    item.append(name, open, reason); $("recapture-items").append(item);
+    if (focused === String(problem.id)) open.focus();
+  }
+}
+async function refreshRecapture() {
+  if (connected) renderRecapture(await send("recapture-state"));
+}
+async function countFailed() {
+  // A failed count only hides this optional section; saving still works.
+  try { failedCaptures = await send("recapture-count") || 0; await refreshRecapture(); } catch {}
+}
+async function recaptureAction(type, values) {
+  try { renderRecapture(await send(type, values)); return true; }
+  catch (error) { status(error.message, true); return false; }
+}
+$("recapture-start").addEventListener("click", async () => {
+  $("recapture-start").disabled = true;
+  try {
+    // Must stay the first call: Chrome only asks during the user's gesture.
+    if (!await chrome.permissions.request(websites)) throw new Error("Access to websites was not granted. Nothing was recaptured.");
+    if (await recaptureAction("recapture-start")) status("");
+  } catch (error) { status(error.message, true); }
+  finally { $("recapture-start").disabled = false; focusRecapture(); }
+});
+$("recapture-stop").addEventListener("click", async () => {
+  $("recapture-stop").disabled = true;
+  await recaptureAction("recapture-stop");
+  $("recapture-stop").disabled = false;
+  focusRecapture();
+});
+$("recapture-page").addEventListener("click", async () => {
+  $("recapture-page").disabled = true;
+  status("Capturing this page…");
+  if (await recaptureAction("recapture-page", { id: Number($("recapture-page").value), tabId: activeTab.id })) {
+    status("Page captured.", false, true);
+    await countFailed();
+  }
+  $("recapture-page").disabled = false;
+  focusRecapture();
+});
 async function finishConnection(candidate) {
   await send("connect", { connection: candidate });
   connected = true; showSettings(false);
@@ -221,6 +311,8 @@ $("settings-form").addEventListener("submit", async (event) => {
     const [, granted] = await Promise.all([persisted, permission]);
     if (!granted) { await chrome.storage.local.set({ pendingConnection: null }); throw new Error("Server access was not granted. Click Connect to retry."); }
     await finishConnection(candidate);
+    failedCaptures = 0;
+    void countFailed();
   } catch (error) { showSettings(true); status(error.message, true); }
   finally { connecting = false; controls(); }
 });
@@ -323,7 +415,8 @@ async function initialize() {
   } finally {
     ready = true;
     controls();
-    poll = setInterval(() => { refresh().catch((error) => status(error.message, true)); }, 1000);
+    if (connected) void countFailed();
+    poll = setInterval(() => { refresh().then(refreshRecapture).catch((error) => status(error.message, true)); }, 1000);
   }
 }
 window.addEventListener("pagehide", () => { clearInterval(poll); clearTimeout(tagTimer); });
