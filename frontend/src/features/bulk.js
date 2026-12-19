@@ -79,7 +79,7 @@ function create(
     session = null;
     if (current && selected.size)
       $(
-        phone.matches ? "bulk-open" : triggers[current.action] || "select-page",
+        phone.matches ? "bulk-open" : triggers[current.action] || "bulk-move",
       ).focus();
   });
   function render(links = visible) {
@@ -173,11 +173,11 @@ function create(
         true,
       );
     $(
-      selected.size
-        ? phone.matches
+      !phone.matches
+        ? "select-page"
+        : selected.size
           ? "bulk-open"
-          : "select-page"
-        : "page-title",
+          : "page-title",
     ).focus();
   }
   lifecycle.listen($("select-page"), "click", selectPage);

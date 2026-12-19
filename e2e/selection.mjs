@@ -47,7 +47,7 @@ export async function selectionJourney(page, screenshots) {
   await surface(1); await count(2);
   assert.equal(await page.locator('#bulk-bar').isVisible(), true);
   assert.equal(await page.locator('#selected-count').textContent(), '2 selected');
-  assert.equal(await page.locator('.results-bar #select-page, .results-bar #bulk-open, .results-bar #clear-selection').count(), 0, 'selection actions live only in the floating bar');
+  assert.equal(await page.locator('.results-bar #bulk-open, .results-bar #clear-selection').count(), 0, 'selection actions live only in the floating bar');
   await page.locator('#bulk-read').click();
   await page.locator('#bulk-status-true').focus(); await page.keyboard.press('Escape');
   assert.equal(await page.locator('#bulk-dialog').isVisible(), false);
@@ -59,6 +59,15 @@ export async function selectionJourney(page, screenshots) {
     await page.locator('#bulk-dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   }
   await page.keyboard.press('Escape'); await count(0);
+  // Select all sits in the toolbar, so it works before anything is selected.
+  const selectAll = page.locator('.library-view-controls #select-page'), total = await page.locator('#bookmark-grid .bookmark-card').count();
+  const idleWidth = (await selectAll.boundingBox()).width;
+  await selectAll.click(); await count(total);
+  assert.equal(await selectAll.textContent(), 'Unselect all');
+  assert.equal(await selectAll.getAttribute('aria-pressed'), 'true');
+  assert.equal((await selectAll.boundingBox()).width, idleWidth, 'the toolbar stays still when the label changes');
+  await selectAll.click(); await count(0);
+  assert.equal(await selectAll.evaluate(node => node === document.activeElement), true, 'Select all keeps focus after clearing');
   await cards.nth(1).focus(); await page.keyboard.press('Space'); await count(1);
   assert.match(await cards.nth(1).getAttribute('aria-label'), /selected/);
   await page.keyboard.press('Escape'); await count(0);
@@ -114,7 +123,9 @@ export async function selectionJourney(page, screenshots) {
   assert.ok(await page.locator('#bulk-bar').evaluate(node => { const rect = node.getBoundingClientRect(); return rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight; }), 'floating actions stay inside the phone viewport');
   if (screenshots) await page.screenshot({ path: `${screenshots}/selection-mobile.png` });
   await page.locator('.selection-help summary').click();
+  assert.equal(await page.locator('#select-page').isVisible(), false, 'phones keep Select all in the Actions sheet');
   await page.locator('#bulk-open').click();
+  assert.equal(await page.locator('#bulk-select-page').isVisible(), true);
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForFunction(() => {
     const r = document.querySelector('#bulk-dialog').getBoundingClientRect();
@@ -124,7 +135,7 @@ export async function selectionJourney(page, screenshots) {
     const r = node.getBoundingClientRect(); return r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
   }), 'an open phone sheet stays reachable after landscape rotation');
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.activeElement?.id === 'select-page');
+  await page.waitForFunction(() => document.activeElement?.id === 'bulk-move');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#bulk-open').click();
   await page.locator('[data-bulk-action="delete"]').click();

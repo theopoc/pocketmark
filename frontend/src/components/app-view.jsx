@@ -331,9 +331,6 @@ export function AppView() {
               </span>
               <div className="results-tools">
                 <div className="selection-guidance">
-                  <span className="selection-hint">
-                    {"Click or drag to select"}
-                  </span>
                   <details className="selection-help">
                     <summary aria-label="Selection help">
                       <span data-icon="info" aria-hidden="true"></span>
@@ -370,6 +367,16 @@ export function AppView() {
                 </div>
                 {"\n        "}
                 <div className="library-view-controls">
+                  {"\n          "}
+                  <Button
+                    id="select-page"
+                    className="button subtle"
+                    type="button"
+                    aria-pressed="false"
+                  >
+                    <span data-icon="list-check" aria-hidden="true"></span>
+                    <span id="select-page-label">{"Select all"}</span>
+                  </Button>
                   {"\n          "}
                   <div className="filter-control">
                     <Button
@@ -608,18 +615,6 @@ export function AppView() {
               </div>
               {"\n        "}
               <div className="bulk-buttons">
-                {"\n          "}
-                <Button
-                  id="select-page"
-                  type="button"
-                  className="bulk-button"
-                  aria-pressed="false"
-                >
-                  <span data-icon="list" aria-hidden="true"></span>
-                  <span id="select-page-label" className="bulk-label">
-                    {"Select all"}
-                  </span>
-                </Button>
                 {"\n          "}
                 <Button
                   id="bulk-move"
