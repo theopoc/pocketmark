@@ -27,6 +27,10 @@ tested revisions, not qualification of the current head or every browser.
   order, personal metadata preservation and synchronization after server restart.
   Exact uploaded XML bytes and numeric identity survived the staged upload/MOVE
   sequence. See [protocol details](CLIENT_FLOCCUS_NOTES.md).
+- The [iOS shortcut](GUIDE.md#iphone-and-ipad) was run in the iOS 27.0 Simulator
+  on 21 December 2026 against an HTTPS instance: saving a new link and showing
+  the server's error for a duplicate. The link was passed through the Shortcuts
+  URL scheme. The Safari share sheet and a physical device were not exercised.
 
 The removed third-party Android integration had a prolonged-offline cache issue:
 lists and cached files could remain available while opening a reader stalled
@@ -52,7 +56,7 @@ Record the exact revision, client version, exercised states and limitations in
 the PR. Keep reports, traces, downloaded clients and test screenshots outside
 version control as required by [AGENTS.md](../AGENTS.md).
 
-Physical phones, iOS, Safari, spoken screen-reader behavior and every native
+Physical phones, iOS beyond the shortcut run above, Safari, spoken screen-reader behavior and every native
 permission interaction remain unqualified by these observations. Chromium,
 Firefox and WebKit checks of bounded interface states do not establish complete
 client compatibility. Client rendering and emulator/browser RAM are excluded
