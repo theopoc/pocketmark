@@ -27,10 +27,18 @@ tested revisions, not qualification of the current head or every browser.
   order, personal metadata preservation and synchronization after server restart.
   Exact uploaded XML bytes and numeric identity survived the staged upload/MOVE
   sequence. See [protocol details](CLIENT_FLOCCUS_NOTES.md).
-- The [iOS shortcut](GUIDE.md#iphone-and-ipad) was run in the iOS 27.0 Simulator
+- A [manually created iOS shortcut](GUIDE.md#create-the-shortcut-manually) was run in the iOS 27.0 Simulator
   on 21 December 2026 against an HTTPS instance: saving a new link and showing
   the server's error for a duplicate. The link was passed through the Shortcuts
   URL scheme. The Safari share sheet and a physical device were not exercised.
+- The downloadable [iOS shortcut](GUIDE.md#iphone-and-ipad) was run in the same
+  simulator on 21–22 December 2026 against a loopback HTTP instance: opening the
+  signed file, saving a new link through the URL scheme, and the message shown
+  without a connection code. After answering the import question, **Add Shortcut**
+  did not respond in the simulator; the code was entered in the shortcut's first
+  action instead. The shipped file was signed again afterwards from the same source.
+  Completing the import on a physical device, pasting the code and
+  the Safari share sheet were not exercised.
 
 The removed third-party Android integration had a prolonged-offline cache issue:
 lists and cached files could remain available while opening a reader stalled

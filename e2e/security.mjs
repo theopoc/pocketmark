@@ -191,6 +191,28 @@ export async function securityJourney({ browser, page, base, username, password,
       await page.setViewportSize({ width: 1280, height: 1000 });
       await page.evaluate(() => { if (document.documentElement.dataset.theme !== 'dark') document.querySelector('[data-theme-toggle]').click(); });
     }
+    await selectSettings(page, 'mobile');
+    const createCode = page.getByRole('button', { name: 'Create connection code' });
+    await page.route('**/api/tokens', route => route.fulfill({ status: 409, json: { error: 'Synthetic key limit' } }), { times: 1 });
+    await createCode.click();
+    await page.locator('#ios-shortcut [role=alert]').filter({ hasText: 'Synthetic key limit' }).waitFor();
+    assert.equal(await createCode.evaluate(node => document.activeElement === node), true, 'a failed code creation keeps focus');
+    await createCode.click();
+    const code = JSON.parse(await page.locator('#ios-shortcut-code').inputValue());
+    assert.equal(code.server, new URL(page.url()).origin);
+    const shortcutKey = (await (await request.get(url('/api/tokens'))).json()).find(key => key.name === 'iOS shortcut');
+    assert.equal(shortcutKey.profile, 'capture'); assert.equal(shortcutKey.expiresAt, 0);
+    assert.equal((await request.get(url('/api/session'), { headers: { Authorization: `Bearer ${code.key}` } })).status(), 200);
+    const shortcutFile = await request.get(url(await page.getByRole('link', { name: 'Download shortcut' }).getAttribute('href')));
+    assert.equal(shortcutFile.headers()['content-type'], 'application/octet-stream');
+    assert.equal((await shortcutFile.body()).subarray(0, 4).toString(), 'AEA1');
+    await page.locator('#ios-shortcut').getByRole('link', { name: 'API keys' }).click();
+    await page.getByRole('button', { name: 'Manage iOS shortcut' }).waitFor();
+    await selectSettings(page, 'mobile');
+    assert.equal(await page.locator('#ios-shortcut-code').count(), 0, 'leaving the page discards the code');
+    await request.patch(url(`/api/tokens/${shortcutKey.id}`), { headers: { Origin: new URL(page.url()).origin }, data: { active: false } });
+    assert.equal((await request.delete(url(`/api/tokens/${shortcutKey.id}`), { headers: { Origin: new URL(page.url()).origin } })).status(), 200);
+    await page.reload();
     await selectSettings(page, 'api-keys');
     await page.locator('#token-create').click();
     await page.locator('#token-name').fill('Abandoned key');

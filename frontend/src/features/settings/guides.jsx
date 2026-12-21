@@ -73,6 +73,7 @@ export function SettingsGuides() {
             it.
           </p>
         </section>
+        <section id="ios-shortcut" aria-labelledby="ios-shortcut-title" />
         <section>
           <h2>Save from Chrome</h2>
           <p className="small muted">

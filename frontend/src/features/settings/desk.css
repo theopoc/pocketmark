@@ -49,6 +49,13 @@
   font-size: 15px;
   margin: 0 0 12px;
 }
+#ios-shortcut li :is(.copy-field, p) {
+  margin-block: 8px 0;
+}
+#ios-shortcut [aria-disabled="true"] {
+  opacity: 0.48;
+  cursor: default;
+}
 .settings-guide > section + section {
   padding-top: 20px;
   margin-top: 20px;
