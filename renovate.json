@@ -6,16 +6,19 @@
     "customManagers:githubActionsVersions"
   ],
   "timezone": "Europe/Paris",
-  "schedule": ["before 7am on monday"],
+  "schedule": ["* 19-23 * * *"],
   "minimumReleaseAge": "7 days",
-  "prConcurrentLimit": 5,
+  "prConcurrentLimit": 0,
+  "prHourlyLimit": 0,
+  "labels": ["dependencies"],
   "dependencyDashboard": { "enabled": true },
   "postUpdateOptions": ["gomodTidy"],
   "pre-commit": { "enabled": true },
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "schedule": ["at any time"],
-    "minimumReleaseAge": null
+    "minimumReleaseAge": null,
+    "addLabels": ["security"]
   },
   "lockFileMaintenance": {
     "enabled": true,
@@ -24,6 +27,14 @@
   "platformAutomerge": true,
   "automergeStrategy": "squash",
   "packageRules": [
+    {
+      "matchUpdateTypes": ["major"],
+      "addLabels": ["major"]
+    },
+    {
+      "matchUpdateTypes": ["minor"],
+      "addLabels": ["minor"]
+    },
     {
       "description": "Compose images are updated by hand.",
       "matchFileNames": ["compose.yaml", "compose.dev.yaml"],
