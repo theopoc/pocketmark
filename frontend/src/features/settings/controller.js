@@ -82,6 +82,7 @@ export function createSettings(
     const active = Boolean(state.settingsSection);
     if (state.settingsSection !== "sessions") security.closeSessionDialogs();
     const entering = active && $("settings-page").hidden;
+    const leaving = !active && !$("settings-page").hidden;
     $("settings-page").hidden = !active;
     $("library-content").hidden = active;
     $("library-navigation").hidden = active;
@@ -115,6 +116,18 @@ export function createSettings(
       [$("settings-page"), $("settings-navigation")].forEach((element) =>
         activeMotion.get(element)?.cancel(),
       );
+      if (animate && leaving) {
+        // Mirror the entrance: the library settles back from the left.
+        move($("library-navigation"), [{ opacity: 0.75 }, { opacity: 1 }]);
+        move(
+          $("library-content"),
+          [
+            { opacity: 0.75, transform: "translateX(-12px)" },
+            { opacity: 1, transform: "translateX(0)" },
+          ],
+          220,
+        );
+      }
     } else if (animate && entering) {
       // The rail changes context as the settings workspace settles beside it.
       move($("settings-navigation"), [{ opacity: 0.75 }, { opacity: 1 }]);
