@@ -4,7 +4,7 @@ go 1.27.5
 
 tool golang.org/x/vuln/cmd/govulncheck
 
-require github.com/johannesboyne/gofakes3 v1.3.0
+require github.com/johannesboyne/gofakes3 v1.4.0
 
 require (
 	github.com/google/go-cmp v0.7.0 // indirect
