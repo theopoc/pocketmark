@@ -64,3 +64,48 @@
 #settings-page .ai-prompt textarea[aria-invalid="true"] {
   border-color: var(--danger);
 }
+.ai-settings .ai-test {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  color: var(--success);
+}
+.ai-settings .ai-test.failed {
+  color: var(--danger);
+}
+.ai-settings .ai-test:empty {
+  display: none;
+}
+.ai-settings .ai-test .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.ai-settings .ai-progress progress {
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--line);
+  accent-color: var(--accent);
+}
+.ai-settings .ai-progress progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.ai-settings .ai-progress progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 300ms ease;
+}
+.ai-settings .ai-progress progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 999px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-settings .ai-progress progress::-webkit-progress-value {
+    transition: none;
+  }
+}

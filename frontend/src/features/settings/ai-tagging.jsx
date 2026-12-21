@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Picker } from "../../components/ui/picker";
@@ -137,6 +138,7 @@ function AITagging({ api }) {
   const [choice, setChoice] = useState(null);
   const [apiKey, setApiKey] = useState("");
   const [failed, setFailed] = useState("");
+  const [test, setTest] = useState(null);
   const [refocus, setRefocus] = useState(null);
   const session = useRef(null);
   const signInLink = useRef(null);
@@ -206,6 +208,7 @@ function AITagging({ api }) {
     setFailed("");
     setError("");
     setNotice("");
+    setTest(null);
     try {
       const post = (path, payload) =>
         api(base + "/" + path, {
@@ -247,7 +250,10 @@ function AITagging({ api }) {
         setChoice(null);
       }
       if (name === "test")
-        setNotice("Connection tested with a fictional bookmark.");
+        setTest({
+          ok: true,
+          text: "Connection works. The model tagged a fictional bookmark.",
+        });
       if (name === "models") {
         setModels(result.models);
         return;
@@ -286,7 +292,9 @@ function AITagging({ api }) {
           // Keep the error and let the owner refresh the connection status.
         }
       }
-      if (!signal.aborted) {
+      if (!signal.aborted && name === "test")
+        setTest({ ok: false, text: message });
+      else if (!signal.aborted) {
         setError(message);
         setFailed(name);
         if (name === "connect-claude") setRefocus(["ai-api-key"]);
@@ -582,6 +590,17 @@ function AITagging({ api }) {
                   {busy === "test" ? "Testing…" : "Test connection"}
                 </Button>
               </SettingRow>
+              <p
+                role="status"
+                className={"ai-test" + (test?.ok === false ? " failed" : "")}
+              >
+                {test && (
+                  <>
+                    <Icon name={test.ok ? "circle-check" : "circle-alert"} />
+                    {test.text}
+                  </>
+                )}
+              </p>
               {models?.length === 0 && (
                 <p role="status">No models are available for this account.</p>
               )}
@@ -647,6 +666,13 @@ function AITagging({ api }) {
               <h2 id="ai-progress-title">
                 {statuses[scan?.status] || "Tagging activity"}
               </h2>
+              {statuses[scan?.status] && (
+                <progress
+                  aria-labelledby="ai-progress-title"
+                  value={scan.processed}
+                  max={Math.max(scan.processed + scan.remaining, 1)}
+                />
+              )}
               <p role="status">
                 {statuses[scan?.status]
                   ? `${scan.processed} processed · ${scan.remaining} remaining`

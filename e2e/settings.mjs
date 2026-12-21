@@ -397,11 +397,12 @@ export async function aiTaggingJourney(page) {
     await picker.press('End');
     await picker.press('Enter');
     await action('Test connection').click();
-    await panel.getByText('Connection tested with a fictional bookmark.').waitFor();
+    await panel.getByText('Connection works. The model tagged a fictional bookmark.').waitFor();
     assert.equal(await action('Classify 3 bookmarks').isDisabled(), true);
     await action('Enable automatic tagging').click();
     await action('Classify 3 bookmarks').click();
     await panel.getByText('1 processed · 2 remaining').waitFor();
+    assert.equal(await panel.getByRole('progressbar').getAttribute('value'), '1');
     assert.equal(await panel.getByRole('link', { name: /Manage plan usage/ }).getAttribute('href'), 'https://chatgpt.com/settings/usage');
     await action('Resume tagging').click();
     await panel.getByText('Scan complete', { exact: true }).waitFor();
