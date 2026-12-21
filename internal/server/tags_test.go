@@ -26,7 +26,7 @@ func TestBrowseAllTagsBeyondSidebarLimit(t *testing.T) {
 			Name  string
 			Count int
 		}
-		Total, Page, PageSize int
+		Total int
 	}
 	get := func(path string) result {
 		t.Helper()
@@ -39,13 +39,9 @@ func TestBrowseAllTagsBeyondSidebarLimit(t *testing.T) {
 		return out
 	}
 	requireStatus(t, request(a, "GET", "/api/tags/browse", "", false, nil), 401)
-	first := get("/api/tags/browse")
-	if first.Total != 206 || first.PageSize != 40 || len(first.Tags) != 40 || first.Tags[0].Name != "shared" || first.Tags[0].Count != 7 {
-		t.Fatalf("unexpected first page: %+v", first)
-	}
-	last := get("/api/tags/browse?page=6")
-	if len(last.Tags) != 6 || last.Tags[5].Name != "tag-204" {
-		t.Fatalf("missing tags after sidebar cutoff: %+v", last)
+	all := get("/api/tags/browse")
+	if all.Total != 206 || len(all.Tags) != 206 || all.Tags[0].Name != "shared" || all.Tags[0].Count != 7 || all.Tags[205].Name != "tag-204" {
+		t.Fatalf("directory is not complete: total=%d len=%d", all.Total, len(all.Tags))
 	}
 	found := get("/api/tags/browse?q=TAG-20")
 	if found.Total != 5 || found.Tags[4].Name != "tag-204" || found.Tags[4].Count != 1 {
@@ -60,12 +56,12 @@ func TestBrowseAllTagsBeyondSidebarLimit(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &sidebar); err != nil || len(sidebar) != 200 {
 		t.Fatal("sidebar contract changed")
 	}
-	for _, path := range []string{"/api/tags/browse?page=0", "/api/tags/browse?page=bad", "/api/tags/browse?page=1000001", "/api/tags/browse?jump=AB", "/api/tags/browse?jump=1", "/api/tags/browse?q=" + strings.Repeat("x", 513)} {
+	for _, path := range []string{"/api/tags/browse?q=" + strings.Repeat("x", 513)} {
 		requireStatus(t, request(a, "GET", path, "", true, nil), 400)
 	}
 }
 
-func TestTagLetterJumpAcrossPages(t *testing.T) {
+func TestTagDirectoryGroupsByInitial(t *testing.T) {
 	a := newTestServer(t, "", false)
 	tags := []string{"zebra", "Zinc", "écriture", "123", "日本語"}
 	for i := 0; i < 85; i++ {
@@ -86,7 +82,7 @@ func TestTagLetterJumpAcrossPages(t *testing.T) {
 			Letter string
 			Count  int
 		}
-		Total, Page int
+		Total int
 	}
 	get := func(path string) result {
 		t.Helper()
@@ -98,23 +94,15 @@ func TestTagLetterJumpAcrossPages(t *testing.T) {
 		}
 		return out
 	}
-	jump := get("/api/tags/browse?jump=z")
-	if jump.Page != 3 || jump.Total != 90 || len(jump.Groups) != 3 || jump.Groups[0].Letter != "A" || jump.Groups[0].Count != 85 || jump.Groups[1].Letter != "Z" || jump.Groups[1].Count != 2 || jump.Groups[2].Letter != "#" || jump.Groups[2].Count != 3 {
-		t.Fatalf("unexpected jump or global groups: %+v", jump)
+	all := get("/api/tags/browse")
+	if all.Total != 90 || len(all.Tags) != 90 || len(all.Groups) != 3 || all.Groups[0].Letter != "A" || all.Groups[0].Count != 85 || all.Groups[1].Letter != "Z" || all.Groups[1].Count != 2 || all.Groups[2].Letter != "#" || all.Groups[2].Count != 3 {
+		t.Fatalf("unexpected groups: %+v", all.Groups)
 	}
-	if len(jump.Tags) != 10 || jump.Tags[5].Letter != "Z" || jump.Tags[5].Name != "zebra" || jump.Tags[7].Letter != "#" {
-		t.Fatalf("target letter not on the resolved page: %+v", jump.Tags)
+	if all.Tags[85].Letter != "Z" || all.Tags[85].Name != "zebra" || all.Tags[87].Letter != "#" || all.Tags[89].Letter != "#" {
+		t.Fatalf("initials out of order: %+v", all.Tags[84:])
 	}
-	other := get("/api/tags/browse?jump=%23")
-	if other.Page != 3 || other.Tags[len(other.Tags)-1].Letter != "#" {
-		t.Fatalf("other characters missing: %+v", other)
-	}
-	filtered := get("/api/tags/browse?q=z&jump=Z")
-	if filtered.Page != 1 || filtered.Total != 2 || len(filtered.Groups) != 1 || filtered.Groups[0].Letter != "Z" || filtered.Groups[0].Count != 2 {
+	filtered := get("/api/tags/browse?q=z")
+	if filtered.Total != 2 || len(filtered.Groups) != 1 || filtered.Groups[0].Letter != "Z" || filtered.Groups[0].Count != 2 {
 		t.Fatalf("letter counts did not follow search: %+v", filtered)
-	}
-	missing := get("/api/tags/browse?jump=B")
-	if missing.Page != 1 || missing.Tags[0].Name != "alpha-000" {
-		t.Fatalf("missing letter should retain the page: %+v", missing)
 	}
 }

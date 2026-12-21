@@ -63,7 +63,6 @@ export function createApplication() {
   let frequentTags = [];
   let searchTimer;
   let tagsTimer;
-  let tagsPage = 1;
   let tagsRequest = 0;
   let showingTags = false;
   const workspace = PocketmarkWorkspace;
@@ -110,7 +109,6 @@ export function createApplication() {
       preferredPageSize,
       settingsSection: state.settingsSection,
       showingTags,
-      tagsPage,
       tagsQuery: $("tags-search").value.trim(),
     };
   }
@@ -189,7 +187,6 @@ export function createApplication() {
       sort: restored.sort,
     });
     showingTags = restored.showingTags;
-    tagsPage = restored.tagsPage;
     $("search").value = state.query;
     $("tags-search").value = restored.tagsQuery;
     // Replace an unsupported page size in the address with the size actually shown.
@@ -1327,8 +1324,7 @@ export function createApplication() {
       if (letter === activeLetter)
         button.setAttribute("aria-current", "location");
       lifecycle.listen(button, "click", () => {
-        lifecycle.cancelTimeout(tagsTimer);
-        loadTagDirectory(letter);
+        jumpToTagLetter(letter);
       });
       $("tags-alphabet").append(button);
       if (count) {
@@ -1344,7 +1340,26 @@ export function createApplication() {
     $("tags-letter-picker").disabled = !groups.length;
   }
 
-  async function loadTagDirectory(jump = "") {
+  function jumpToTagLetter(letter) {
+    const heading = $(`tags-letter-${letter === "#" ? "other" : letter}`);
+    if (!heading) return;
+    $("tags-alphabet")
+      .querySelectorAll("button")
+      .forEach((button) => {
+        if (button.textContent === letter)
+          button.setAttribute("aria-current", "location");
+        else button.removeAttribute("aria-current");
+      });
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({
+      block: "start",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }
+
+  async function loadTagDirectory() {
     const request = ++tagsRequest;
     const query = $("tags-search").value.trim();
     $("tags-list").setAttribute("aria-busy", "true");
@@ -1356,19 +1371,10 @@ export function createApplication() {
     $("tags-letter-control").hidden = true;
     $("tags-list").replaceChildren();
     disableTagAlphabet();
-    $("tags-pagination").hidden = true;
     try {
-      const params = new URLSearchParams({ q: query, page: String(tagsPage) });
-      if (jump) params.set("jump", jump);
+      const params = new URLSearchParams({ q: query });
       const result = await api(`/api/tags/browse?${params}`);
       if (request !== tagsRequest) return;
-      tagsPage = result.page;
-      commitRoute(!jump);
-      const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
-      if (tagsPage > pages) {
-        tagsPage = pages;
-        return loadTagDirectory();
-      }
       const sections = new Map();
       for (const tag of result.tags) {
         if (!sections.has(tag.letter)) {
@@ -1397,7 +1403,7 @@ export function createApplication() {
         lifecycle.listen(button, "click", () => toggleTagFilter(tag.name));
         sections.get(tag.letter).append(button);
       }
-      renderTagAlphabet(result.groups, jump || result.tags[0]?.letter);
+      renderTagAlphabet(result.groups, result.tags[0]?.letter);
       $("tags-results").textContent =
         `${result.total} tag${result.total === 1 ? "" : "s"}${query ? ` matching “${query}”` : " in your library"}`;
       $("tags-empty-state").hidden = result.total > 0;
@@ -1412,22 +1418,8 @@ export function createApplication() {
       $("tags-empty").textContent = query
         ? "Try a different name or clear your search to see all tags."
         : "Add tags when saving or editing a bookmark to group related ideas across collections.";
-      $("tags-pagination").hidden = pages <= 1;
-      $("tags-page-label").textContent = `Page ${tagsPage} of ${pages}`;
-      $("tags-previous").disabled = tagsPage <= 1;
-      $("tags-next").disabled = tagsPage >= pages;
-      if (!jump && showingTags)
+      if (showingTags)
         move($("tags-list"), [{ opacity: 0.75 }, { opacity: 1 }]);
-      if (jump && sections.has(jump)) {
-        const heading = sections.get(jump).previousElementSibling;
-        heading.focus({ preventScroll: true });
-        heading.scrollIntoView({
-          block: "start",
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "auto"
-            : "smooth",
-        });
-      }
     } catch (error) {
       if (request !== tagsRequest) return;
       $("tags-error").textContent = error.message;
@@ -1469,7 +1461,6 @@ export function createApplication() {
     tagsRequest++; // Invalidate an older query immediately, before the debounce.
     disableTagAlphabet();
     tagsTimer = lifecycle.timeout(() => {
-      tagsPage = 1;
       commitRoute(tagsSearchSession);
       tagsSearchSession = true;
       loadTagDirectory();
@@ -1481,30 +1472,20 @@ export function createApplication() {
   lifecycle.listen($("tags-clear-search"), "click", () => {
     lifecycle.cancelTimeout(tagsTimer);
     $("tags-search").value = "";
-    tagsPage = 1;
     tagsSearchSession = false;
     commitRoute();
     loadTagDirectory();
     $("tags-search").focus();
   });
   lifecycle.listen($("tags-letter-picker"), "change", () => {
-    if ($("tags-letter-picker").value)
-      loadTagDirectory($("tags-letter-picker").value);
+    if (!$("tags-letter-picker").value) return;
+    jumpToTagLetter($("tags-letter-picker").value);
+    // Reset so choosing the same letter again still fires change; the event syncs the custom trigger.
+    $("tags-letter-picker").value = "";
+    $("tags-letter-picker").dispatchEvent(new Event("change"));
   });
   lifecycle.listen($("tags-retry"), "click", () => {
     lifecycle.cancelTimeout(tagsTimer);
-    loadTagDirectory();
-  });
-  lifecycle.listen($("tags-previous"), "click", () => {
-    tagsPage--;
-    commitRoute();
-    $("tags-title").focus();
-    loadTagDirectory();
-  });
-  lifecycle.listen($("tags-next"), "click", () => {
-    tagsPage++;
-    commitRoute();
-    $("tags-title").focus();
     loadTagDirectory();
   });
 

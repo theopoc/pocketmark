@@ -233,21 +233,6 @@ export function AppView() {
                 </Button>
               </div>
             </section>
-            {"\n        "}
-            <nav
-              id="tags-pagination"
-              className="pagination"
-              aria-label="Tag pages"
-              hidden
-            >
-              <Button id="tags-previous" className="button subtle">
-                {"Previous"}
-              </Button>
-              <span id="tags-page-label"></span>
-              <Button id="tags-next" className="button subtle">
-                {"Next"}
-              </Button>
-            </nav>
             {"\n      "}
           </section>
           {"\n      "}
