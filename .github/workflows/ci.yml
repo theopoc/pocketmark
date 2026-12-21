@@ -151,7 +151,7 @@ jobs:
           go mod tidy -diff
           go -C tools/go mod tidy -diff
       - name: Lint Go
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
           only-new-issues: true
@@ -200,7 +200,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+        image: postgres:19@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -244,7 +244,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+        image: postgres:19@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -299,7 +299,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+        image: postgres:19@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
         env:
           POSTGRES_PASSWORD: postgres
         ports:
