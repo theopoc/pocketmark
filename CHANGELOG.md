@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.3.0](https://github.com/theopoc/pocketmark/compare/v4.2.0...v4.3.0) (2026-12-21)
+
+
+### Features
+
+* **library:** dock the search in a sticky header while scrolling ([#295](https://github.com/theopoc/pocketmark/issues/295)) ([420d5ed](https://github.com/theopoc/pocketmark/commit/420d5ed949cfe74fb97010e831a1e229562e3fef))
+* **library:** move Select all next to Filter in the toolbar ([#292](https://github.com/theopoc/pocketmark/issues/292)) ([f69af94](https://github.com/theopoc/pocketmark/commit/f69af949171550e79b9d2f85e622d6be0b939d6f))
+* **settings:** smoother return to library, inline AI test result, scan progress bar ([#296](https://github.com/theopoc/pocketmark/issues/296)) ([99c925c](https://github.com/theopoc/pocketmark/commit/99c925c7e57652b5936917047909609a379619d5))
+* **tags:** show the whole tag directory without pagination ([#297](https://github.com/theopoc/pocketmark/issues/297)) ([42fce19](https://github.com/theopoc/pocketmark/commit/42fce19571355d8bf6a286d2a3ca2509841648d5))
+
+
+### Bug Fixes
+
+* **ui:** open the hover navigation sooner and past the window edge ([#293](https://github.com/theopoc/pocketmark/issues/293)) ([4be8d1e](https://github.com/theopoc/pocketmark/commit/4be8d1e06fe464be224af6310d015ef2f13b4939))
+
 ## [4.2.0](https://github.com/theopoc/pocketmark/compare/v4.1.0...v4.2.0) (2026-12-19)
 
 
