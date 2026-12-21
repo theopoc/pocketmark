@@ -100,7 +100,44 @@ Adapt them to your namespace, existing host, TLS secret, Service port and contro
 
 Default capture fetches one HTML response, with a 20-second timeout, at most five redirects, a 2 MiB response/decompressed-body limit and up to 256 KiB of extracted text. When adding or editing a bookmark, select **Save an HTML copy** for bounded resource embedding, or use the extension for an already-rendered page and a visible-tab PNG screenshot. The same Chrome extension generates PDF and full-page screenshots on demand, using an explicit debugger permission; [installation and limits](../extension/README.md). Select a bookmark to read its article. The HTML, screenshot and PDF icons open the corresponding saved copies. **Aa** changes the text size, and the fit-to-page icon expands the reader within the tab. Existing files can also be attached using the bookmark assets API. No Chromium instance runs on the server. Private, loopback and reserved network destinations can be bookmarked, but server capture refuses them. See [archive limits](ARCHIVES.md).
 
-Collaboration/public sharing, SSO/OIDC, RSS and scheduled recapture are intentionally excluded. Screenshots and PDF rendering consume memory in the user's browser; their memory is not included in server measurements. See [client compatibility and verification](REAL_CLIENTS.md) for observed workflows and qualification limits. The supported integration paths are the Pocketmark Chrome extension and Floccus WebDAV; older Linkwarden client observations do not qualify the new extension.
+Collaboration/public sharing, SSO/OIDC, RSS and scheduled recapture are intentionally excluded. Screenshots and PDF rendering consume memory in the user's browser; their memory is not included in server measurements. See [client compatibility and verification](REAL_CLIENTS.md) for observed workflows and qualification limits. The supported integration paths are the Pocketmark Chrome extension and Floccus WebDAV; a [personal iOS shortcut](#iphone-and-ipad) can also save links through the HTTP API. Older Linkwarden client observations do not qualify the new extension.
+
+## Save from a phone
+
+Your phone must reach Pocketmark over HTTPS.
+
+### Android
+
+Open Pocketmark in Chrome and install it from the browser menu. Pocketmark then appears in the Android share sheet. Sharing a link opens the bookmark editor with the address and title filled in; review them and save.
+
+### iPhone and iPad
+
+iOS does not offer installed web apps in its share sheet. Use a personal shortcut in Apple's Shortcuts app instead: it sends the shared link to the [HTTP API](API.md) and saves it directly, without opening the editor.
+
+In **Settings → API keys**, create a dedicated key with the **Editor** role and copy it while it is displayed. Choose its expiry; the form defaults to 30 days. When the key expires, the shortcut stops saving: create a new key and replace it in the `Authorization` header.
+
+In Shortcuts, create a shortcut named `Pocketmark`. Open its details (**ⓘ**) and turn on **Show in Share Sheet**. Then add these actions in order; names can vary slightly between iOS versions:
+
+1. **Get URLs from Input**, with **Shortcut Input** as the input.
+2. **Get Contents of URL**, with your Pocketmark origin followed by `/api/links`, such as `https://bookmarks.example.com/api/links`. Expand the action and set:
+   - **Method**: `POST`.
+   - **Headers**: key `Authorization`, value `Bearer YOUR_API_KEY` (keep the space after `Bearer`).
+   - **Request Body**: `JSON`, with one **Text** field named `url` whose value is the **URLs** variable from step 1.
+3. **Get Dictionary Value**: get the value for `id` in **Contents of URL**.
+4. **If** the **Dictionary Value** **has any value**.
+5. Inside **If**, **Show Notification** with a message such as `Saved to Pocketmark`.
+6. Inside **Otherwise**, **Show Notification** with the **Contents of URL** variable. Tap the variable and set its type to **Text** so the notification shows the server's error.
+
+To save a page, open the share sheet in Safari or another app and choose **Pocketmark**. The first time, allow the shortcut to connect to your server. New bookmarks go to Inbox.
+
+| Problem | What to do |
+| --- | --- |
+| `request could not be saved; check field limits, collection, or duplicate URL` | The link is usually already in your library. |
+| `URL must be an http(s) address without credentials (maximum 4096 bytes)` | The shared content has no web link, or more than one. Share a single link. |
+| `sign in required` or `API key does not permit this operation` | Check that the header value is `Bearer`, a space, then the key, and that the key is active, unexpired and has the **Editor** role. |
+| Pocketmark is missing from the share sheet | Turn on **Show in Share Sheet**, then look under **Edit Actions** at the bottom of the sheet. |
+
+The shortcut stores the API key in readable form, and iCloud can sync it to your other devices. Do not share a shortcut that contains your key. If a device is lost, turn off the key's access switch in **Settings → API keys**, which blocks it immediately, then choose **Revoke**.
 
 ## AI tagging
 

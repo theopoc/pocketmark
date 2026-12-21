@@ -17,7 +17,7 @@ A personal bookmark manager with a Go server, an embedded web interface and Post
 - Save pages for offline reading, attach files and annotate text.
 - Import JSON or browser bookmarks; sync with [Floccus](#floccus).
 - Save bookmarks and capture rendered pages, screenshots or PDFs with the [Pocketmark Chrome extension](#pocketmark-chrome-extension).
-- Use the mobile web interface; sync browser bookmarks with Floccus over WebDAV.
+- Use the mobile web interface and [save links from your phone's share sheet](docs/GUIDE.md#save-from-a-phone); sync browser bookmarks with Floccus over WebDAV.
 
 Pocketmark is for personal use. Optional [AI tagging](docs/GUIDE.md#ai-tagging) uses your ChatGPT plan or an Anthropic API key to classify website bookmarks with lowercase English tags. It reuses matching tags from your library before creating new ones. Collaboration, public sharing and SSO are outside the supported scope.
 
