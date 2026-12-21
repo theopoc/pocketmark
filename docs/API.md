@@ -240,9 +240,9 @@ keep ingress connection/rate limits in front of an Internet-facing instance.
 
 ## Tag directory
 
-`GET /api/tags/browse?q=<substring>&page=1` lists all tags currently used by bookmarks, in alphabetical order. Returns `{tags:[{name,count,letter}],groups:[{letter,count}],total,page,pageSize}` with 40 tags per page and global bookmark counts. Groups contain the distinct tag count for each available initial across all matching pages (at most 27 groups). ASCII initials are grouped under A–Z; numbers, symbols and other scripts follow under `#`. Names within a group use case-insensitive order, with exact name as a tie-breaker.
+`GET /api/tags/browse?q=<substring>` lists every tag currently used by bookmarks, in alphabetical order, in one unpaginated response. Returns `{tags:[{name,count,letter}],groups:[{letter,count}],total}` with global bookmark counts. Groups contain the distinct tag count for each available initial (at most 27 groups); the web UI jumps to a letter client-side. ASCII initials are grouped under A–Z; numbers, symbols and other scripts follow under `#`. Names within a group use case-insensitive order, with exact name as a tie-breaker.
 
-Optional `jump=A` (A–Z, case-insensitive, or URL-encoded `#`) resolves the page containing the first matching tag under that initial; the response's `page` reports the resolved page. If that initial has no matches, the requested page is retained. Search is a literal substring (ASCII case-insensitive); `%` and `_` have no wildcard meaning. `q` is limited to 512 bytes and page to 1–1,000,000; invalid values return 400. Authentication is required. The existing `/api/tags` array remains limited to the 200 most-used tags; the web sidebar shows the first 12 as frequent-tag shortcuts.
+Search is a literal substring (ASCII case-insensitive); `%` and `_` have no wildcard meaning. `q` is limited to 512 bytes; longer values return 400. Authentication is required. The existing `/api/tags` array remains limited to the 200 most-used tags; the web sidebar shows the first 12 as frequent-tag shortcuts.
 
 ### Public HTTPS deployment
 

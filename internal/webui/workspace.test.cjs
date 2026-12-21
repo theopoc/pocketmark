@@ -45,7 +45,7 @@ test('page size survives the URL and rejects sizes the picker does not offer', (
 });
 
 test('tags directory retains its query and the library context it returns to', () => {
-  const route = readRoute('?filter=inbox&q=reading&view=tags&tagQuery=%C3%A9t%C3%A9&tagPage=6');
+  const route = readRoute('?filter=inbox&q=reading&view=tags&tagQuery=%C3%A9t%C3%A9');
   assert.deepEqual(readRoute(routeSearch(route)), route);
   const tag = readRoute('?tag=R%26D+%2F+web&q=cache');
   assert.deepEqual(readRoute(routeSearch(tag)), tag);

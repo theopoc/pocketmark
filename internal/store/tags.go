@@ -16,11 +16,9 @@ type TagGroup struct {
 	Count  int    `json:"count"`
 }
 type TagDirectory struct {
-	Tags     []DirectoryTag `json:"tags"`
-	Groups   []TagGroup     `json:"groups"`
-	Total    int            `json:"total"`
-	Page     int            `json:"page"`
-	PageSize int            `json:"pageSize"`
+	Tags   []DirectoryTag `json:"tags"`
+	Groups []TagGroup     `json:"groups"`
+	Total  int            `json:"total"`
 }
 
 func (s *Store) Tags(ctx context.Context) ([]Tag, error) {
@@ -39,8 +37,9 @@ func (s *Store) Tags(ctx context.Context) ([]Tag, error) {
 	}
 	return out, rows.Err()
 }
-func (s *Store) BrowseTags(ctx context.Context, query string, page int, jump string) (TagDirectory, error) {
-	const pageSize = 40
+
+// BrowseTags returns every matching tag: one row per distinct tag, bounded by the library itself.
+func (s *Store) BrowseTags(ctx context.Context, query string) (TagDirectory, error) {
 	const source = ` FROM links,jsonb_array_elements_text(links.tags::jsonb) AS tag(value) WHERE strpos(lower(value COLLATE "C"),lower($1 COLLATE "C")) > 0`
 	const initial = `CASE WHEN upper(substr(value,1,1) COLLATE "C") BETWEEN 'A' AND 'Z' THEN upper(substr(value,1,1) COLLATE "C") ELSE '#' END`
 	const order = "CASE WHEN (" + initial + ") = '#' THEN 1 ELSE 0 END,letter"
@@ -56,9 +55,6 @@ func (s *Store) BrowseTags(ctx context.Context, query string, page int, jump str
 			groupsRows.Close()
 			return TagDirectory{}, err
 		}
-		if item.Letter == jump {
-			page = total/pageSize + 1
-		}
 		total += item.Count
 		groups = append(groups, item)
 	}
@@ -67,7 +63,7 @@ func (s *Store) BrowseTags(ctx context.Context, query string, page int, jump str
 	if err != nil {
 		return TagDirectory{}, err
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT value,COUNT(*),"+initial+" AS letter"+source+" GROUP BY value ORDER BY "+order+`,lower(value COLLATE "C"),value COLLATE "C" LIMIT $2 OFFSET $3`, query, pageSize, (page-1)*pageSize)
+	rows, err := s.db.QueryContext(ctx, "SELECT value,COUNT(*),"+initial+" AS letter"+source+" GROUP BY value ORDER BY "+order+`,lower(value COLLATE "C"),value COLLATE "C"`, query)
 	if err != nil {
 		return TagDirectory{}, err
 	}
@@ -83,5 +79,5 @@ func (s *Store) BrowseTags(ctx context.Context, query string, page int, jump str
 	if err := rows.Err(); err != nil {
 		return TagDirectory{}, err
 	}
-	return TagDirectory{Tags: tags, Groups: groups, Total: total, Page: page, PageSize: pageSize}, nil
+	return TagDirectory{Tags: tags, Groups: groups, Total: total}, nil
 }

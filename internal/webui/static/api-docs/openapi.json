@@ -846,7 +846,7 @@
             "$ref": "#/components/responses/403"
           }
         },
-        "description": "Alphabetical order grouped by A–Z, followed by # for other initials. Groups contain distinct tag counts across all matching pages. Allowed API key profiles: read, capture, full.",
+        "description": "Every matching tag in one unpaginated response, in alphabetical order grouped by A–Z, followed by # for other initials. Groups contain distinct tag counts. Allowed API key profiles: read, capture, full.",
         "parameters": [
           {
             "name": "q",
@@ -855,28 +855,6 @@
             "description": "Literal ASCII case-insensitive substring; at most 512 UTF-8 bytes. % and _ are literal.",
             "schema": {
               "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "description": "One-based page; 40 tags per page.",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1000000,
-              "default": 1
-            }
-          },
-          {
-            "name": "jump",
-            "in": "query",
-            "required": false,
-            "description": "Jump to the first matching tag under A–Z or #. Encode # as %23. The response reports the resolved page.",
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z#]$"
             }
           }
         ],
@@ -1643,7 +1621,12 @@
             "name": "view",
             "in": "query",
             "description": "Select the automatic article reading copy with saved illustrations when available. Omit to download the original HTML.",
-            "schema": { "type": "string", "enum": ["article"] }
+            "schema": {
+              "type": "string",
+              "enum": [
+                "article"
+              ]
+            }
           }
         ],
         "tags": [
@@ -6582,24 +6565,12 @@
           "total": {
             "type": "integer",
             "minimum": 0
-          },
-          "page": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "pageSize": {
-            "type": "integer",
-            "enum": [
-              40
-            ]
           }
         },
         "required": [
           "tags",
           "groups",
-          "total",
-          "page",
-          "pageSize"
+          "total"
         ]
       },
       "CollectionInput": {

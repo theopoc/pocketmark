@@ -58,7 +58,6 @@ function readRoute(search) {
       : "newest",
     showingTags: params.get("view") === "tags",
     tagsQuery: (params.get("tagQuery") || "").slice(0, 512),
-    tagsPage: positive(params.get("tagPage")),
   };
 }
 function routeSearch(route) {
@@ -81,7 +80,6 @@ function routeSearch(route) {
   if (route.sort !== "newest") params.set("sort", route.sort);
   if (route.showingTags) params.set("view", "tags");
   if (route.tagsQuery) params.set("tagQuery", route.tagsQuery);
-  if (route.tagsPage > 1) params.set("tagPage", route.tagsPage);
   return params.size ? `?${params}` : "";
 }
 function createDrafts(storage) {
