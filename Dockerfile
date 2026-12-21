@@ -16,7 +16,7 @@ COPY internal ./internal
 COPY --from=frontend /src/internal/webui/static ./internal/webui/static
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags='-s -w' -o /pocketmark ./cmd/pocketmark
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime
 # Upgrade every package of the pinned base image so published fixes are picked up at build time;
 # the image scan in CI reports what remains.
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates postgresql18-client && addgroup -g 10001 pocketmark && adduser -D -H -u 10001 -G pocketmark pocketmark && mkdir /data && chown pocketmark:pocketmark /data
