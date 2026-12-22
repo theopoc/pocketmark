@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SIGNED = ROOT / "internal/webui/static/Pocketmark.shortcut"
 CHECKSUMS = ROOT / "internal/webui/ios-shortcut.sha256"
 SHARED_INPUT = {"Type": "ExtensionInput"}
-HAS_ANY_VALUE = 100
+CONTAINS, HAS_ANY_VALUE = 99, 100
 
 
 def uuid(number):
@@ -48,12 +48,12 @@ def lookup(number, key, source):
     return action("getvalueforkey", UUID=uuid(number), WFInput=attachment(source), WFDictionaryKey=key)
 
 
-def when_present(group, variable, present, missing):
+def when(group, variable, comparison, matched, otherwise):
     def branch(mode, **parameters):
         return action("conditional", GroupingIdentifier=uuid(group), WFControlFlowMode=mode, **parameters)
 
     condition = {"Type": "Variable", "Variable": attachment(variable)}
-    return [branch(0, WFInput=condition, WFCondition=HAS_ANY_VALUE), *present, branch(1), *missing, branch(2)]
+    return [branch(0, WFInput=condition, **comparison), *matched, branch(1), *otherwise, branch(2)]
 
 
 def notification(body):
@@ -61,9 +61,8 @@ def notification(body):
 
 
 def source():
-    """The unsigned shortcut. It holds no address or key: iOS asks for the connection code on import."""
-    connection = output(2, "Dictionary")
-    server, key = output(3, "Dictionary Value"), output(4, "Dictionary Value")
+    """The unsigned shortcut. It holds no address or key: iOS asks for both on import."""
+    server, key = output(3, "Updated Text"), output(2, "Text")
     response = output(6, "Contents of URL")
     saved = output(7, "Dictionary Value")
     response_text = {**response, "Aggrandizements": [
@@ -76,7 +75,8 @@ def source():
                WFHTTPHeaders=dictionary("Authorization", text("Bearer ", key)),
                WFJSONValues=dictionary("url", text(output(5, "URLs")))),
         lookup(7, "id", response),
-        *when_present(101, saved, [notification("Saved to Pocketmark")], [notification(text(response_text))]),
+        *when(101, saved, {"WFCondition": HAS_ANY_VALUE},
+              [notification("Saved to Pocketmark")], [notification(text(response_text))]),
     ]
     not_connected = [action(
         "alert", WFAlertActionTitle="Pocketmark is not connected", WFAlertActionCancelButtonShown=False,
@@ -84,14 +84,19 @@ def source():
     return plistlib.dumps({
         "WFWorkflowActions": [
             action("gettext", UUID=uuid(1), WFTextActionText=""),
-            action("detect.dictionary", UUID=uuid(2), WFInput=attachment(output(1, "Text"))),
-            lookup(3, "server", connection),
-            lookup(4, "key", connection),
-            *when_present(100, server, save, not_connected),
+            action("gettext", UUID=uuid(2), WFTextActionText=""),
+            # The address may be typed: a trailing slash would redirect the request and lose its body.
+            action("text.replace", UUID=uuid(3), WFInput=text(output(1, "Text")), WFReplaceTextFind=r"[\s/]+$",
+                   WFReplaceTextReplace="", WFReplaceTextRegularExpression=True),
+            # An empty text still counts as a value, so look for a web address instead.
+            *when(100, server, {"WFCondition": CONTAINS, "WFConditionalActionString": "://"}, save, not_connected),
         ],
-        "WFWorkflowImportQuestions": [{
-            "ActionIndex": 0, "Category": "Parameter", "ParameterKey": "WFTextActionText", "DefaultValue": "",
-            "Text": "Paste the connection code copied from Pocketmark."}],
+        "WFWorkflowImportQuestions": [
+            {"ActionIndex": index, "Category": "Parameter", "ParameterKey": "WFTextActionText", "DefaultValue": "",
+             "Text": question}
+            for index, question in enumerate((
+                "Server address, for example https://pocketmark.example.com",
+                "API key copied from Pocketmark"))],
         "WFWorkflowClientVersion": "2700.0.4",
         "WFWorkflowMinimumClientVersion": 900,
         "WFWorkflowMinimumClientVersionString": "900",

@@ -42,7 +42,7 @@ The staged upload/MOVE sequence preserves exact uploaded bytes. Native changes d
 ## Remaining qualification, not implemented guarantees
 
 - No server-side Chromium or perfect arbitrary-site offline reproduction. Full-page/PDF generation uses the Chrome extension in the user's browser.
-- [Client compatibility and verification](REAL_CLIENTS.md) distinguishes historical real-client observations from protocol and emulated interface checks. Neither establishes full-client qualification for the current revision. Physical phones and Safari remain untested; iOS coverage is limited to one simulator run of the save shortcut.
+- [Client compatibility and verification](REAL_CLIENTS.md) distinguishes historical real-client observations from protocol and emulated interface checks. Neither establishes full-client qualification for the current revision. Physical phones and Safari otherwise remain untested; iOS coverage is limited to simulator runs of the save shortcuts and one import on a physical iPhone.
 - Uploaded PDF/image bytes are preserved; PDF text extraction and image OCR are not provided.
 - A server snapshot cannot log into websites; the user's browser can capture a page they have opened, subject to its permissions and resource restrictions.
 - RAM measurements exclude the user's browser and Docker VM; see [BENCHMARK.md](BENCHMARK.md) for workload methodology and measurement boundaries.

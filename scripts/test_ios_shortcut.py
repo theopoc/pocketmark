@@ -13,11 +13,13 @@ class IOSShortcutTests(unittest.TestCase):
     def test_signed_file_matches_its_source(self):
         self.assertEqual(ios_shortcut.CHECKSUMS.read_text(), ios_shortcut.checksums(), "run `make ios-shortcut` on macOS")
 
-    def test_import_asks_for_the_empty_connection_code(self):
+    def test_import_asks_for_the_empty_address_and_key(self):
         workflow = plistlib.loads(ios_shortcut.source())
-        question = workflow["WFWorkflowImportQuestions"][0]
-        target = workflow["WFWorkflowActions"][question["ActionIndex"]]["WFWorkflowActionParameters"]
-        self.assertEqual(target[question["ParameterKey"]], "")
+        questions = workflow["WFWorkflowImportQuestions"]
+        self.assertEqual(len(questions), 2)
+        for question in questions:
+            target = workflow["WFWorkflowActions"][question["ActionIndex"]]["WFWorkflowActionParameters"]
+            self.assertEqual(target[question["ParameterKey"]], "")
 
     def test_signing_certificate_is_not_about_to_expire(self):
         data = ios_shortcut.SIGNED.read_bytes()

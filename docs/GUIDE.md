@@ -116,20 +116,20 @@ iOS does not offer installed web apps in its share sheet. Use a shortcut in Appl
 
 On the device, open Pocketmark in Safari and go to **Settings → Mobile & browser**:
 
-1. Choose **Create connection code**, then **Copy code**. The code contains your server address and a new API key named `iOS shortcut`, with the **Editor** role and no expiry.
+1. Choose **Create API key**. Pocketmark shows your server address and a new API key named `iOS shortcut`, with the **Editor** role and no expiry.
 2. Choose **Download shortcut**, then open the file from Safari's downloads.
-3. Choose **Set Up Shortcut**, paste the code and add the shortcut.
+3. Choose **Set Up Shortcut**, enter the server address, then the API key, and add the shortcut. Switch back to Pocketmark to copy each value; keep its page open until you finish.
 
 To save a page, open the share sheet in Safari or another app and choose **Pocketmark**. The first time, allow the shortcut to connect to your server. New bookmarks go to Inbox.
 
-To change the server address or key, create another code and replace the text in the shortcut's first action, then revoke the previous key. Each code creates its own key; one you never used can be revoked safely.
+To change the server address or key, edit the shortcut: its first text is the address, the second is the key. Then revoke the previous key. A key you never used can be revoked safely.
 
 | Problem | What to do |
 | --- | --- |
-| `Pocketmark is not connected` | The connection code is missing. Create another and paste it in the shortcut's first action. |
+| `Pocketmark is not connected` | The server address is missing or incomplete. Enter it in the shortcut's first text, starting with `https://`. |
 | `request could not be saved; check field limits, collection, or duplicate URL` | The link is usually already in your library. |
 | `URL must be an http(s) address without credentials (maximum 4096 bytes)` | The shared content has no web link, or more than one. Share a single link. |
-| `sign in required` or `API key does not permit this operation` | Check in **Settings → API keys** that the shortcut's key is active, unexpired and has the **Editor** role. |
+| `sign in required` or `API key does not permit this operation` | Check in **Settings → API keys** that the shortcut's key is active, unexpired and has the **Editor** role, and that the shortcut's second text contains the whole key. |
 | Pocketmark is missing from the share sheet | Turn on **Show in Share Sheet** in the shortcut's details, then look under **Edit Actions** at the bottom of the sheet. |
 
 The shortcut stores the API key in readable form, and iCloud can sync it to your other devices. Do not share a shortcut that contains your key. If a device is lost, turn off the key's access switch in **Settings → API keys**, which blocks it immediately, then choose **Revoke**.

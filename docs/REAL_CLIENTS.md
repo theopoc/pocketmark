@@ -32,13 +32,14 @@ tested revisions, not qualification of the current head or every browser.
   the server's error for a duplicate. The link was passed through the Shortcuts
   URL scheme. The Safari share sheet and a physical device were not exercised.
 - The downloadable [iOS shortcut](GUIDE.md#iphone-and-ipad) was run in the same
-  simulator on 21–22 December 2026 against a loopback HTTP instance: opening the
-  signed file, saving a new link through the URL scheme, and the message shown
-  without a connection code. After answering the import question, **Add Shortcut**
-  did not respond in the simulator; the code was entered in the shortcut's first
-  action instead. The shipped file was signed again afterwards from the same source.
-  Completing the import on a physical device, pasting the code and
-  the Safari share sheet were not exercised.
+  simulator on 22 December 2026 against a loopback HTTP instance: opening the
+  signed file, answering both setup questions, saving a new link through the URL
+  scheme with an address ending in a slash, and the message shown without an
+  address. Setup stayed open while switching to Safari and back. **Add Shortcut**
+  did not respond in the simulator; skipping setup kept the answers and added the
+  shortcut. The owner completed the import on a physical iPhone the same day with
+  an earlier version that asked a single question; the two questions were not
+  exercised on a physical device.
 
 The removed third-party Android integration had a prolonged-offline cache issue:
 lists and cached files could remain available while opening a reader stalled
@@ -64,7 +65,7 @@ Record the exact revision, client version, exercised states and limitations in
 the PR. Keep reports, traces, downloaded clients and test screenshots outside
 version control as required by [AGENTS.md](../AGENTS.md).
 
-Physical phones, iOS beyond the shortcut run above, Safari, spoken screen-reader behavior and every native
+Physical phones and iOS beyond the shortcut runs above, Safari, spoken screen-reader behavior and every native
 permission interaction remain unqualified by these observations. Chromium,
 Firefox and WebKit checks of bounded interface states do not establish complete
 client compatibility. Client rendering and emulator/browser RAM are excluded

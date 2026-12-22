@@ -3,11 +3,50 @@ import { renderRegion } from "../../lib/render";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 
+function CopyField({ id, label, value, toast, ...props }) {
+  const input = useRef(null);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast(`${label} copied.`);
+    } catch {
+      if (!input.current) return;
+      input.current.type = "text";
+      input.current.focus();
+      input.current.select();
+      toast("Select and copy the value.");
+    }
+  }
+  return (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <div className="copy-field">
+        <Input
+          {...props}
+          id={id}
+          ref={input}
+          readOnly
+          autoComplete="off"
+          spellCheck="false"
+          value={value}
+        />
+        <Button
+          className="button subtle"
+          type="button"
+          aria-label={`Copy ${label}`}
+          onClick={copy}
+        >
+          Copy
+        </Button>
+      </div>
+    </>
+  );
+}
+
 function IOSShortcut({ api, toast, created, openKeys }) {
-  const [code, setCode] = useState("");
+  const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const input = useRef(null);
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
@@ -29,24 +68,11 @@ function IOSShortcut({ api, toast, created, openKeys }) {
         }),
       });
       created();
-      if (alive.current)
-        setCode(JSON.stringify({ server: location.origin, key: token }));
+      if (alive.current) setKey(token);
     } catch (failure) {
       if (alive.current) setError(failure.message);
     } finally {
       if (alive.current) setBusy(false);
-    }
-  }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(code);
-      toast("Connection code copied.");
-    } catch {
-      if (!input.current) return;
-      input.current.type = "text";
-      input.current.focus();
-      input.current.select();
-      toast("Select and copy the connection code.");
     }
   }
   return (
@@ -58,29 +84,27 @@ function IOSShortcut({ api, toast, created, openKeys }) {
       </p>
       <ol className="setup-steps">
         <li>
-          Create a connection code. It contains this server’s address and a new{" "}
-          <strong>Editor</strong> API key that does not expire.
-          {code ? (
+          Create an API key for the shortcut. It has the <strong>Editor</strong>{" "}
+          role and does not expire.
+          {key ? (
             <>
-              <label htmlFor="ios-shortcut-code">Connection code</label>
-              <div className="copy-field">
-                <Input
-                  id="ios-shortcut-code"
-                  ref={input}
-                  type="password"
-                  readOnly
-                  autoFocus
-                  autoComplete="off"
-                  spellCheck="false"
-                  aria-describedby="ios-shortcut-once"
-                  value={code}
-                />
-                <Button className="button subtle" type="button" onClick={copy}>
-                  Copy code
-                </Button>
-              </div>
+              <CopyField
+                id="ios-shortcut-server"
+                label="Server address"
+                value={location.origin}
+                toast={toast}
+                autoFocus
+              />
+              <CopyField
+                id="ios-shortcut-key"
+                label="API key"
+                type="password"
+                aria-describedby="ios-shortcut-once"
+                value={key}
+                toast={toast}
+              />
               <p id="ios-shortcut-once" className="small muted">
-                Treat this code like a password. It disappears when you leave
+                Treat this key like a password. It disappears when you leave
                 this page.
               </p>
             </>
@@ -92,7 +116,7 @@ function IOSShortcut({ api, toast, created, openKeys }) {
                 aria-disabled={busy}
                 onClick={create}
               >
-                Create connection code
+                Create API key
               </Button>
             </div>
           )}
@@ -115,9 +139,10 @@ function IOSShortcut({ api, toast, created, openKeys }) {
           </div>
         </li>
         <li>
-          Choose <strong>Set Up Shortcut</strong>, paste the code and add the
-          shortcut. Share a link and choose <strong>Pocketmark</strong> to save
-          it to Inbox.
+          Choose <strong>Set Up Shortcut</strong> and enter the server address,
+          then the API key. Copy each one from this page, keeping it open until
+          you finish. Add the shortcut, then share a link and choose{" "}
+          <strong>Pocketmark</strong> to save it to Inbox.
         </li>
       </ol>
       <p className="small muted">
