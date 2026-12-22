@@ -96,6 +96,12 @@ depends on their contents. HTML navigation, API responses, credentials, captures
 and attachments stay outside this cache. Keep the existing CSP and sandboxed
 preview boundaries; compilation does not authorize inline scripts or evaluation.
 
+`internal/webui/static/Pocketmark.shortcut` is the exception: it is committed because
+only macOS can sign it. After editing `scripts/ios_shortcut.py`, run
+`make ios-shortcut` on a Mac signed in to iCloud and commit the signed file with its
+checksum. Signing sends the shortcut to Apple, so its source must never contain a
+server address or key. A test fails 60 days before the signing certificate expires.
+
 ## Verification
 
 Run the four contributor Make commands. `make test` includes the existing feature

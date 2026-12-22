@@ -3,6 +3,7 @@ import { createAuthenticator } from "./authenticator";
 import { createKeyRegister } from "./key-register.jsx";
 import { showBackups } from "./backups.jsx";
 import { showAITagging } from "./ai-tagging.jsx";
+import { showIOSShortcut } from "./ios-shortcut.jsx";
 import { createSettingsDesk } from "./desk.js";
 import { createLifecycle } from "../../lib/lifecycle.js";
 export function createSettings(
@@ -101,6 +102,12 @@ export function createSettings(
       api,
       toast,
     );
+    showIOSShortcut($("ios-shortcut"), state.settingsSection === "mobile", {
+      api,
+      toast,
+      created: keys.refresh,
+      openKeys: () => navigateSettings("api-keys"),
+    });
     keys.visible(state.settingsSection === "api-keys");
     document.querySelectorAll("[data-settings-panel]").forEach((panel) => {
       panel.hidden = panel.dataset.settingsPanel !== state.settingsSection;
@@ -278,6 +285,7 @@ export function createSettings(
   function clearSettings() {
     showAITagging($("ai-tagging-settings"), false, api);
     showBackups($("scheduled-backups"), false, api, toast);
+    showIOSShortcut($("ios-shortcut"), false);
     security.clear();
     state.settingsSession++;
     keys.clear();
@@ -306,6 +314,7 @@ export function createSettings(
       state.settingsSession++;
       showAITagging($("ai-tagging-settings"), false, api);
       showBackups($("scheduled-backups"), false, api, toast);
+      showIOSShortcut($("ios-shortcut"), false);
       keys.dispose();
       password.reset();
       authenticator.clear();

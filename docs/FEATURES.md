@@ -20,7 +20,7 @@ This implementation uses a Go server and PostgreSQL for storage and search. The 
 | Personal authentication | One account with mandatory password (PBKDF2-SHA256, 600,000 iterations) and TOTP or a single-use recovery code. Local QR enrollment; seven-day revocable cookie with configurable inactivity expiry. Anyone who can reach an eligible empty instance can create the account. Finish account and MFA setup before exposure. For existing libraries, see [local account recovery](API.md#existing-installations-and-account-recovery). API keys remain separate. |
 | API keys | Up to 32 named keys, revealed once, stored hashed, individually revocable. Reader, Editor, Sync and Full Access roles, optional expiry and rotation. Account/key/session management and full backups require the owner; changing the username or password requires the current password. |
 | Backup | Owner-only local ZIP download, or manual and cron-scheduled encrypted backups to S3/Garage with full remote verification, age-based retention and optional Telegram failure alerts. Includes archives, attachments, annotations and credential hashes; preserve the private `server-secret` separately. Follow the [backup and restore guide](GUIDE.md#scheduled-remote-backups). |
-| Mobile web | Responsive installable manifest, minimal static-only service worker, share target. Installation/share support depends on browser/OS; on iOS, a [personal shortcut](GUIDE.md#save-from-a-phone) saves shared links through the API. Private pages and API data are never cached by the service worker. |
+| Mobile web | Responsive installable manifest, minimal static-only service worker, share target. Installation/share support depends on browser/OS; on iOS, a [shortcut](GUIDE.md#save-from-a-phone) downloaded from Settings saves shared links through the API. Private pages and API data are never cached by the service worker. |
 | Floccus | WebDAV/XBEL; previously verified with Floccus 5.11.1. The Linkwarden API backend has been removed. DAV includes API-key authentication, lock/temp/MOVE, exact bytes, stable numeric IDs and ordering. No recurring server sync process. |
 
 ## Browser integration
@@ -42,7 +42,7 @@ The staged upload/MOVE sequence preserves exact uploaded bytes. Native changes d
 ## Remaining qualification, not implemented guarantees
 
 - No server-side Chromium or perfect arbitrary-site offline reproduction. Full-page/PDF generation uses the Chrome extension in the user's browser.
-- [Client compatibility and verification](REAL_CLIENTS.md) distinguishes historical real-client observations from protocol and emulated interface checks. Neither establishes full-client qualification for the current revision. Physical phones and Safari remain untested; iOS coverage is limited to one simulator run of the save shortcut.
+- [Client compatibility and verification](REAL_CLIENTS.md) distinguishes historical real-client observations from protocol and emulated interface checks. Neither establishes full-client qualification for the current revision. Physical phones and Safari otherwise remain untested; iOS coverage is limited to simulator runs of the save shortcuts and one import on a physical iPhone.
 - Uploaded PDF/image bytes are preserved; PDF text extraction and image OCR are not provided.
 - A server snapshot cannot log into websites; the user's browser can capture a page they have opened, subject to its permissions and resource restrictions.
 - RAM measurements exclude the user's browser and Docker VM; see [BENCHMARK.md](BENCHMARK.md) for workload methodology and measurement boundaries.

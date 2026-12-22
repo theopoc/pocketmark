@@ -7,6 +7,7 @@ export function createKeyRegister({ document, api, confirmAction, toast }) {
   let session = 0;
   let read = 0;
   let visible = false;
+  let started = false;
   let protectingValue = false;
   let records = null;
   let error = "";
@@ -77,6 +78,7 @@ export function createKeyRegister({ document, api, confirmAction, toast }) {
       return protectingValue;
     },
     dispose() {
+      started = false;
       protectingValue = false;
       ++read;
       ++session;
@@ -87,7 +89,12 @@ export function createKeyRegister({ document, api, confirmAction, toast }) {
       visible = value;
       draw();
     },
+    // Another section added a key. Keep open dialogs, and stay idle after sign-out.
+    refresh() {
+      if (started) load();
+    },
     start() {
+      started = true;
       ++session;
       records = null;
       error = "";
@@ -95,6 +102,7 @@ export function createKeyRegister({ document, api, confirmAction, toast }) {
       return load();
     },
     clear() {
+      started = false;
       protectingValue = false;
       ++session;
       ++read;

@@ -1,4 +1,4 @@
-.PHONY: preflight build frontend test run up down check fmt-check test-extension
+.PHONY: preflight build frontend test run up down check fmt-check test-extension ios-shortcut
 LDFLAGS ?= -s -w
 TEST_FLAGS ?= -race -p 1
 
@@ -19,6 +19,9 @@ preflight:
 	python3 scripts/preflight.py
 test-extension:
 	node --test extension/*.test.cjs
+# Run on macOS after editing scripts/ios_shortcut.py or before its signing certificate expires.
+ios-shortcut:
+	python3 scripts/ios_shortcut.py
 fmt-check:
 	@test -z "$$(gofmt -l cmd internal)" || { gofmt -l cmd internal; exit 1; }
 check: frontend fmt-check

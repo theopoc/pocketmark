@@ -72,6 +72,10 @@ jobs:
               - 'scripts/test_package_extension.py'
               - 'scripts/dev_env.sh'
               - 'scripts/test_dev_env.py'
+              - 'internal/webui/static/Pocketmark.shortcut'
+              - 'internal/webui/ios-shortcut.sha256'
+              - 'scripts/ios_shortcut.py'
+              - 'scripts/test_ios_shortcut.py'
             image:
               - *shared
               - 'Dockerfile'
