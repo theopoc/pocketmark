@@ -2,4 +2,4 @@
 package version
 
 // Version is updated by release-please on each release.
-const Version = "4.3.0" // x-release-please-version
+const Version = "4.4.0" // x-release-please-version
