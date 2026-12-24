@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"pocketmark/internal/store"
+	"pocketmark/internal/version"
 )
 
 const testToken = "test-only-token-with-enough-entropy"
@@ -165,6 +166,15 @@ func requireStatus(t *testing.T, w *httptest.ResponseRecorder, status int) {
 	t.Helper()
 	if w.Code != status {
 		t.Fatalf("status %d, want %d: %s", w.Code, status, w.Body.String())
+	}
+}
+
+func TestSessionReportsVersion(t *testing.T) {
+	a := newTestServer(t, "", true)
+	w := request(a, "GET", "/api/session", "", true, nil)
+	requireStatus(t, w, 200)
+	if !strings.Contains(w.Body.String(), `"version":"`+version.Version+`"`) {
+		t.Fatalf("session without version: %s", w.Body.String())
 	}
 }
 

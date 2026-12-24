@@ -27,6 +27,8 @@ update it alongside this document. `make test` checks route coverage, local sche
 references, security declarations and documentation delivery. Upstream asset
 provenance and update instructions are in the adjacent `vendor/README.md`.
 
+`GET /api/session` returns `{authenticated,version}`, where `version` is the server's release number.
+
 Base URL: `http://127.0.0.1:8090`. API endpoints require an owner session or named API key unless explicitly public. First-run setup and login are public. `/healthz` is unauthenticated and returns `{"status":"ok"}` when PostgreSQL is reachable. Named keys cannot access account/key/session management or full backups. Their profile also restricts library and WebDAV access; see Security controls below.
 
 `GET /metrics` exposes Prometheus text metrics using the same session/bearer

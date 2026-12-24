@@ -61,6 +61,17 @@ export function createSettings(
     syncSettingsNavigation,
     downloadRecoveryCodes,
   });
+  async function showVersion() {
+    const label = $("settings-version");
+    try {
+      const session = await api("/api/session");
+      if (!session?.version) return;
+      label.textContent = `Pocketmark v${session.version}`;
+      label.hidden = false;
+    } catch {
+      // The number is informational; the next visit retries.
+    }
+  }
   function syncSettingsNavigation() {
     navigationControls.forEach((button) => {
       button.disabled =
@@ -91,6 +102,7 @@ export function createSettings(
     $("app-view").classList.toggle("showing-settings", active);
     renderBreadcrumb();
     showSection(state.settingsSection);
+    if (state.settingsSection === "overview") showVersion();
     showAITagging(
       $("ai-tagging-settings"),
       state.settingsSection === "ai-tagging",
