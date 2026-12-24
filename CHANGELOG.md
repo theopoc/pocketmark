@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.4.0](https://github.com/theopoc/pocketmark/compare/v4.3.0...v4.4.0) (2026-12-24)
+
+
+### Features
+
+* **settings:** add a downloadable iOS shortcut ([#317](https://github.com/theopoc/pocketmark/issues/317)) ([d7996c7](https://github.com/theopoc/pocketmark/commit/d7996c766d3c6025d435cb0602a82bd2881c457d))
+* **settings:** show the running version at the bottom of Settings ([#319](https://github.com/theopoc/pocketmark/issues/319)) ([5d382c1](https://github.com/theopoc/pocketmark/commit/5d382c1fa66dbe54878da2feeb6fa0e3a9fcb0d1))
+
+
+### Bug Fixes
+
+* **deps:** update frontend non-major ([#301](https://github.com/theopoc/pocketmark/issues/301)) ([82bed5f](https://github.com/theopoc/pocketmark/commit/82bed5f7aa9bfa400c6d1ba67f0bfd730ea86839))
+* **deps:** update golang:1.27.5-alpine docker digest to 8a75a68 ([#311](https://github.com/theopoc/pocketmark/issues/311)) ([4beaa25](https://github.com/theopoc/pocketmark/commit/4beaa250b97e0025d9fa9f87afd219503f443d7e))
+* **deps:** update module filippo.io/age to v1.4.0 ([#307](https://github.com/theopoc/pocketmark/issues/307)) ([6263197](https://github.com/theopoc/pocketmark/commit/6263197df04738acbdab4b1fb04c90d2e6080a35))
+* **deps:** update module go.opentelemetry.io/proto/otlp to v1.12.0 ([#308](https://github.com/theopoc/pocketmark/issues/308)) ([9c9e1bd](https://github.com/theopoc/pocketmark/commit/9c9e1bde9e4a3233e4d5ce25b8d1b7475c4f71fd))
+* **deps:** update opentelemetry-go monorepo to v1.48.0 ([#309](https://github.com/theopoc/pocketmark/issues/309)) ([12e02f5](https://github.com/theopoc/pocketmark/commit/12e02f5ca1120da448bfc50869f065ebe6e74df0))
+
 ## [4.3.0](https://github.com/theopoc/pocketmark/compare/v4.2.0...v4.3.0) (2026-12-21)
 
 
