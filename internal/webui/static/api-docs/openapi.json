@@ -6314,6 +6314,10 @@
       "Session": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "string",
+            "description": "Release number of the running server, without the leading v."
+          },
           "authenticated": {
             "type": "boolean",
             "enum": [
@@ -6322,7 +6326,8 @@
           }
         },
         "required": [
-          "authenticated"
+          "authenticated",
+          "version"
         ]
       },
       "Credentials": {

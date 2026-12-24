@@ -141,6 +141,7 @@ export function SettingsOverview() {
           Try “theme”, “backup” or “sessions”.
         </p>
       </section>
+      <p id="settings-version" className="desk-version" hidden />
     </section>
   );
 }

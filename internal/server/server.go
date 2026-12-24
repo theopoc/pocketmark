@@ -25,6 +25,7 @@ import (
 	"pocketmark/internal/fault"
 	"pocketmark/internal/observability"
 	"pocketmark/internal/store"
+	"pocketmark/internal/version"
 	"pocketmark/internal/webui"
 )
 
@@ -82,7 +83,9 @@ func New(s *store.Store, token, origin string, secure bool, observers ...*observ
 		http.SetCookie(w, &http.Cookie{Name: "pocketmark", Value: "", Path: "/", HttpOnly: true, Secure: a.secure, SameSite: http.SameSiteStrictMode, MaxAge: -1})
 		respond(w, 200, map[string]bool{"ok": true})
 	})
-	a.mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) { respond(w, 200, map[string]bool{"authenticated": true}) })
+	a.mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, 200, map[string]any{"authenticated": true, "version": version.Version})
+	})
 	a.mux.HandleFunc("GET /api/stats", a.stats)
 	a.mux.HandleFunc("GET /api/tags", a.tags)
 	a.mux.HandleFunc("GET /api/tags/browse", a.browseTags)
