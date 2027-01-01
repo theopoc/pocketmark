@@ -13,7 +13,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@radix-ui/react-slot": "1.5.3",
+    "@radix-ui/react-slot": "1.5.5",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "react": "19.3.1",
@@ -22,12 +22,12 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "eslint": "10.17.0",
-    "globals": "17.15.0",
+    "globals": "17.15.1",
     "prettier": "3.10.3",
     "tailwindcss": "4.3.5",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   },
   "overrides": {
     "minimatch": "11.0.13"
